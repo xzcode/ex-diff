@@ -506,5 +506,14 @@
   "Creando índice en disco…",
   "Líneas",
   "Vista previa truncada; se comparó toda la línea.",
-  "Las diferencias de registros se indexan en disco local y se cargan por página. Los datos temporales se eliminan al cerrar normalmente la comparación."
+  "Las diferencias de registros se indexan en disco local y se cargan por página. Los datos temporales se eliminan al cerrar normalmente la comparación.",
+  "Reglas de columnas",
+  "Restablecer reglas de columnas",
+  "Las claves adicionales identifican filas. Las columnas ignoradas muestran los valores originales; al combinar filas existentes se conservan sus valores de destino.",
+  "Clave adicional",
+  "Ignorar valores de columna",
+  "Diferencias de celdas ignoradas",
+  "Buscar celdas, filas o claves",
+  "Buscar y reemplazar en el panel activo",
+  "Buscar y reemplazar"
 ]

@@ -507,7 +507,16 @@ export const english = [
   "Building disk index…",
   "Lines",
   "Preview truncated; the full line was compared.",
-  "Record differences are indexed on local disk and loaded by page. Temporary data is removed when the comparison closes normally."
+  "Record differences are indexed on local disk and loaded by page. Temporary data is removed when the comparison closes normally.",
+  "Column rules",
+  "Reset column rules",
+  "Use additional key columns to identify rows. Ignored columns still show original values; existing ignored values are preserved during row merge.",
+  "Additional key",
+  "Ignore column values",
+  "Ignored cell differences",
+  "Search cells, rows or keys",
+  "Find and replace in focused pane",
+  "Find and replace"
 ] as const
 export const simplified = [
   "文本对比",
@@ -1017,5 +1026,14 @@ export const simplified = [
   "正在建立磁盘索引…",
   "行",
   "预览已截断，整行内容已比较。",
-  "记录差异在本地磁盘上建立索引并按页加载。正常关闭比较时删除临时数据。"
+  "记录差异在本地磁盘上建立索引并按页加载。正常关闭比较时删除临时数据。",
+  "列规则",
+  "重置列规则",
+  "使用附加键列识别数据行。忽略列仍显示原始值；合并已有行时保留目标行的忽略列值。",
+  "附加键",
+  "忽略列值",
+  "已忽略单元格差异",
+  "搜索单元格、行号或键",
+  "在当前编辑区查找替换",
+  "查找替换"
 ] as const

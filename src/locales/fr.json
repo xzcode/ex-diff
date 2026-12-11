@@ -506,5 +506,14 @@
   "Création de l’index sur disque…",
   "Lignes",
   "Aperçu tronqué ; la ligne entière a été comparée.",
-  "Les différences d’enregistrements sont indexées sur le disque local et chargées par page. Les données temporaires sont supprimées à la fermeture normale de la comparaison."
+  "Les différences d’enregistrements sont indexées sur le disque local et chargées par page. Les données temporaires sont supprimées à la fermeture normale de la comparaison.",
+  "Règles de colonnes",
+  "Réinitialiser les règles de colonnes",
+  "Les clés supplémentaires identifient les lignes. Les colonnes ignorées affichent les valeurs originales ; les valeurs cibles existantes sont conservées lors de la fusion de lignes.",
+  "Clé supplémentaire",
+  "Ignorer les valeurs de colonne",
+  "Différences de cellules ignorées",
+  "Rechercher des cellules, lignes ou clés",
+  "Rechercher et remplacer dans le volet actif",
+  "Rechercher et remplacer"
 ]

@@ -506,5 +506,14 @@
   "Datenträgerindex wird erstellt…",
   "Zeilen",
   "Vorschau gekürzt; die gesamte Zeile wurde verglichen.",
-  "Datensatzunterschiede werden lokal auf dem Datenträger indiziert und seitenweise geladen. Temporäre Daten werden beim normalen Schließen des Vergleichs entfernt."
+  "Datensatzunterschiede werden lokal auf dem Datenträger indiziert und seitenweise geladen. Temporäre Daten werden beim normalen Schließen des Vergleichs entfernt.",
+  "Spaltenregeln",
+  "Spaltenregeln zurücksetzen",
+  "Zusätzliche Schlüsselspalten identifizieren Zeilen. Ignorierte Spalten zeigen Originalwerte; beim Zusammenführen vorhandener Zeilen bleiben deren Zielwerte erhalten.",
+  "Zusätzlicher Schlüssel",
+  "Spaltenwerte ignorieren",
+  "Ignorierte Zellunterschiede",
+  "Zellen, Zeilen oder Schlüssel suchen",
+  "Im aktiven Bereich suchen und ersetzen",
+  "Suchen und ersetzen"
 ]

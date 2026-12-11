@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { countBytes, emptyStats } from '../src/lib/asset-io'
 import { compareRaster, rasterMime, type Raster } from '../src/lib/image-diff'
-import { parseDelimited, decodeDelimited, compareTables, alignColumns, compareCells, getCell, colLabel } from '../src/lib/table-diff'
+import { parseDelimited, decodeDelimited, compareTables, alignColumns, compareCells, getCell, colLabel, rowMatchesQuery } from '../src/lib/table-diff'
 import { decodeWorkspace, defaultPreferences, newSession } from '../src/lib/workspace'
 
 describe('binary positional scan', () => {
@@ -71,5 +71,45 @@ describe('asset session restoration',()=>{
     expect(restored.sessions[0]?.assetSettings?.binaryOffset).toBe(512)
     s.assetSettings!.binaryPageSize=0
     expect(()=>decodeWorkspace(JSON.stringify({version:1,sessions:[s],activeId:s.id,preferences:defaultPreferences,savedSessions:[]}))).toThrow()
+  })
+})
+
+describe('competitor-inspired table rules',()=>{
+  const opts={header:true,columnMode:'header' as const,rowMode:'key' as const,keyColumn:'header:tenant',extraKeyColumns:['header:id'],ignoredColumns:['header:stamp'],ignoreType:false}
+  it('matches composite keys across reordered rows and columns and counts ignored differences separately',()=>{
+    const left=parseDelimited('tenant,id,value,stamp\na,1,old,t1\na,2,keep,t2\nb,1,same,t3',',')
+    const right=parseDelimited('id,stamp,value,tenant\n1,t9,same,b\n2,t8,keep,a\n1,t7,new,a',',')
+    const r=compareTables(left,right,opts)
+    expect(r.rows.map(x=>[x.key,x.status])).toEqual([['a · 1','changed'],['a · 2','same'],['b · 1','same']])
+    expect([r.changed,r.ignoredCells,r.changedRows,r.columnDifferences]).toEqual([1,3,1,0])
+    expect(rowMatchesQuery(left,right,r.rows[0],r.columns,'NEW')).toBe(true)
+    expect(rowMatchesQuery(left,right,r.rows[1],r.columns,'t8')).toBe(true)
+    expect(rowMatchesQuery(left,right,r.rows[2],r.columns,'new')).toBe(false)
+    expect(()=>compareTables(left,right,{...opts,extraKeyColumns:[]})).toThrow('Duplicate key')
+    expect(()=>compareTables(left,right,{...opts,ignoredColumns:['header:id']})).toThrow('cannot be ignored')
+    expect(()=>compareTables(left,right,{...opts,ignoredColumns:['header:missing']})).toThrow('both sides')
+    expect(()=>compareTables(left,right,{...opts,extraKeyColumns:['header:tenant']})).toThrow('unique')
+  })
+  it('uses collision-safe tuple keys and does not ignore missing rows or missing columns',()=>{
+    const left=parseDelimited('tenant,id,value,stamp\na · b,c,x,old\na,b · c,y,old\nextra,3,z,old',',')
+    const right=parseDelimited('tenant,id,value,stamp\na,b · c,y,new\na · b,c,x,new',',')
+    const r=compareTables(left,right,opts)
+    expect(new Set(r.rows.map(x=>x.id)).size).toBe(3)
+    expect(r.rows.map(x=>x.status)).toEqual(['same','same','leftOnly'])
+    expect([r.ignoredCells,r.leftOnly,r.leftRows]).toEqual([2,4,1])
+    expect(()=>compareTables(left,parseDelimited('tenant,id,value\na,b · c,y',','),opts)).toThrow('both sides')
+  })
+  it('restores new options without breaking pre-M17 workspace snapshots',()=>{
+    const s=newSession('table')
+    s.assetSettings!.tableExtraKeys=['header:id']
+    s.assetSettings!.tableIgnoredColumns=['header:stamp']
+    const snapshot={version:1,sessions:[s],activeId:s.id,preferences:defaultPreferences,savedSessions:[]}
+    expect(decodeWorkspace(JSON.stringify(snapshot)).sessions[0].assetSettings?.tableExtraKeys).toEqual(['header:id'])
+    expect(decodeWorkspace(JSON.stringify(snapshot)).sessions[0].assetSettings?.tableIgnoredColumns).toEqual(['header:stamp'])
+    delete s.assetSettings!.tableExtraKeys
+    delete s.assetSettings!.tableIgnoredColumns
+    expect(()=>decodeWorkspace(JSON.stringify(snapshot))).not.toThrow()
+    s.assetSettings!.tableIgnoredColumns=['header:stamp','header:stamp']
+    expect(()=>decodeWorkspace(JSON.stringify(snapshot))).toThrow()
   })
 })
