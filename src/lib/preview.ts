@@ -3,6 +3,44 @@ import { diffArrays } from 'diff'
 import { parseTree, printParseErrorCode, type Node, type ParseError } from 'jsonc-parser'
 import type { TextOptions, TextDiffResult, StructuredOptions, StructuredResult, StructureChange } from '../contracts'
 
+// Only JSON strings and JSONC line/block comments are recognized here.
+// No general-language heuristics; reject invalid JSON after masking.
+function jsoncLines(lines: readonly string[]): (string|null)[] {
+  let block = false
+  const masked:(string|null)[] = [], validation:string[] = []
+  for (const line of lines) {
+    let output = '', quoted = false, escaped = false, touched = block, separator = false
+    for (let i=0;i<line.length;i++) {
+      const ch=line[i]!
+      if(block) {
+        if(ch==='*'&&line[i+1]==='/') {i++;block=false;separator=true}
+        continue
+      }
+      if(quoted) {
+        output+=ch
+        if(escaped) escaped=false
+        else if(ch==='\\') escaped=true
+        else if(ch==='"') quoted=false
+        continue
+      }
+      if(ch==='/'&&line[i+1]==='/'){touched=true;break}
+      if(ch==='/'&&line[i+1]==='*'){i++;touched=true;block=true;continue}
+      if(separator){
+        if(output&&!/\s/.test(ch)&&!/\s/.test(output.at(-1)!))output+=' '
+        separator=false
+      }
+      if(ch==='"')quoted=true
+      output+=ch
+    }
+    if(quoted)throw new Error('JSONC comment filtering requires closed JSON strings.')
+    validation.push(output)
+    masked.push(touched&&!output.trim()?null:output)
+  }
+  if(block)throw new Error('JSONC comment filtering found an unclosed block comment.')
+  try{JSON.parse(validation.join('\n'))}catch(e){throw new Error('JSONC comment filtering requires valid JSON plus comments: '+String(e))}
+  return masked
+}
+
 export function previewText(left: string, right: string, options: TextOptions): TextDiffResult {
   if (options.algorithm !== 'myers') throw new Error('Patience and Histogram are available in the desktop app. Select Myers in the browser preview.')
   if (options.ignoreLineRegex) throw new Error('Regular expression filtering requires the desktop app.')
@@ -10,11 +48,14 @@ export function previewText(left: string, right: string, options: TextOptions): 
   const prepare = (text: string) => {
     const lines = text.split(/\r\n|\r|\n/)
     const endings = text.match(/\r\n|\r|\n/g) || []
+    const masked = options.ignoreJsoncComments ? jsoncLines(lines) : undefined
     const result: { text: string; line: number }[] = []
     lines.forEach((line, index) => {
-      if (options.ignoreBlankLines && !line.trim()) return
+      const normalized=masked?masked[index]:line
+      if (normalized===null || normalized===undefined) return
+      if (options.ignoreBlankLines && !normalized.trim()) return
       if (prefixes.some(prefix => line.trimStart().startsWith(prefix))) return
-      let value = options.whitespace === 'all' ? line.replace(/\s/g, '') : options.whitespace === 'trim' ? line.trim() : line
+      let value = options.whitespace === 'all' ? normalized.replace(/\s/g, '') : options.whitespace === 'trim' ? normalized.trim() : normalized
       if (options.ignoreCase) value = value.toLowerCase()
       if (!options.ignoreLineEndings) value += endings[index] || ''
       result.push({ text: value, line: index })

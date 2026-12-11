@@ -257,6 +257,33 @@ try {
   await page.getByRole('button', { name: 'Rules', exact: true }).click()
   checks.push('Line-prefix filter is editable and persisted; browser does not claim native regex support.')
 
+  // JSONC comment filtering changes only comparison keys, not source bytes or visible raw diffs.
+  await page.locator('.sidebar').getByRole('button',{name:'Text compare',exact:true}).click()
+  await activeView().locator('.text-workspace').waitFor()
+  const jsoncLeft='{\n  // old comment\n  "url": "https://example.test/a//b",\n  "value": 1\n}'
+  const jsoncRight='{\n  /* new comment */\n  "url": "https://example.test/a//b",\n  "value": 1\n}'
+  const openJsonc=async(side,content)=>{
+    const chooser=page.waitForEvent('filechooser')
+    await activeView().getByRole('button',{name:'Open '+side+' file',exact:true}).click()
+    await (await chooser).setFiles({name:side+'.jsonc',mimeType:'text/plain',buffer:Buffer.from(content)})
+    await waitState(w=>w?.sessions.find(s=>s.id===w.activeId)?.[side].content===content,'JSONC source '+side)
+  }
+  await openJsonc('left',jsoncLeft)
+  await openJsonc('right',jsoncRight)
+  await activeView().getByRole('button',{name:'Rules',exact:true}).click()
+  await activeView().getByRole('checkbox',{name:'Ignore JSONC comments',exact:true}).check()
+  await activeView().getByText('Equal under current rules',{exact:true}).waitFor()
+  assert.equal((await activeSession()).left.content,jsoncLeft)
+  assert.equal((await activeSession()).right.content,jsoncRight)
+  await screenshot('23-jsonc-comments')
+  await openJsonc('right',jsoncRight.replace('a//b','a//changed'))
+  await activeView().locator('.comparison-summary .stat.modified').waitFor()
+  await openJsonc('right','{"value":1/* separator */2}')
+  await activeView().getByRole('alert').filter({hasText:'JSONC comment filtering requires valid JSON'}).waitFor()
+  await page.locator('.comparison-tab.active').getByRole('button',{name:'Close tab',exact:true}).click()
+  await waitState(w=>w?.sessions.length===2,'JSONC scratch comparison closed')
+  checks.push('JSONC comments filter only comparison keys, keeps quoted data, rejects malformed inputs and leaves source text unchanged.')
+
   // Real editor input -> semantic equality, accurate errors, then recovery.
   await page.locator('.sidebar').getByRole('button', { name: 'Structured compare', exact: true }).click()
   await activeView().locator('.structure-editors .monaco-editor').first().waitFor()

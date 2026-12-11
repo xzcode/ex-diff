@@ -531,5 +531,7 @@
   "Les filtres d’affichage ne modifient pas les règles de comparaison ou de synchronisation.",
   "La tolérance numérique absolue utilise des décimaux ; laisser vide désactive la règle.",
   "Dans la tolérance",
-  "Règle de tolérance numérique invalide."
+  "Règle de tolérance numérique invalide.",
+  "Ignorer les commentaires JSONC",
+  "JSON avec commentaires uniquement ; les chaînes entre guillemets sont conservées. Le JSON invalide et les virgules finales sont refusés. Les autres règles d’espacement restent applicables."
 ]

@@ -46,7 +46,7 @@ let requestId = 0
 let externalUpdate = false
 let alive = true
 const sides: Side[] = ['left', 'right']
-const rulesActive = computed(() => props.session.textOptions.ignoreCase || props.session.textOptions.ignoreBlankLines || props.session.textOptions.whitespace !== 'none' || !props.session.textOptions.ignoreLineEndings || !!props.session.textOptions.ignoreLinePrefixes?.some(p => p.trim()) || !!props.session.textOptions.ignoreLineRegex)
+const rulesActive = computed(() => props.session.textOptions.ignoreCase || props.session.textOptions.ignoreBlankLines || props.session.textOptions.whitespace !== 'none' || !props.session.textOptions.ignoreLineEndings || !!props.session.textOptions.ignoreLinePrefixes?.some(p => p.trim()) || !!props.session.textOptions.ignoreLineRegex || !!props.session.textOptions.ignoreJsoncComments)
 const currentLabel = computed(() => current.value < 0 ? `0 / ${rawCount.value}` : `${current.value + 1} / ${rawCount.value}`)
 const lineCount = (value: string) => value.split(/\r\n|\r|\n/).length
 const dirty = (side: Side) => isSideDirty(props.session, side)
@@ -304,6 +304,8 @@ onBeforeUnmount(() => {
       <label class="check-label"><input type="checkbox" :checked="session.textOptions.ignoreCase" @change="updateOption('ignoreCase', ($event.target as HTMLInputElement).checked)" />{{ t('Ignore case') }}</label>
       <label class="check-label"><input type="checkbox" :checked="session.textOptions.ignoreBlankLines" @change="updateOption('ignoreBlankLines', ($event.target as HTMLInputElement).checked)" />{{ t('Ignore blank lines') }}</label>
       <label class="check-label"><input type="checkbox" :checked="session.textOptions.ignoreLineEndings" @change="updateOption('ignoreLineEndings', ($event.target as HTMLInputElement).checked)" />{{ t('Ignore line endings') }}</label>
+      <label class="check-label"><input type="checkbox" :checked="session.textOptions.ignoreJsoncComments ?? false" @change="updateOption('ignoreJsoncComments', ($event.target as HTMLInputElement).checked)" />{{ t('Ignore JSONC comments') }}</label>
+      <p v-if="session.textOptions.ignoreJsoncComments" class="rules-explanation">{{ t('JSON plus comments only; quoted strings are preserved. Invalid JSON or trailing commas are rejected. Other whitespace rules still apply.') }}</p>
       <label class="prefix-rule">{{ t('Ignore line prefixes') }}<textarea rows="2" :aria-label="t('Ignore line prefixes')" :placeholder="'//\n#'" :value="(session.textOptions.ignoreLinePrefixes || []).join('\n')" @change="updateOption('ignoreLinePrefixes', ($event.target as HTMLTextAreaElement).value.split('\n'))" /></label>
       <label class="regex-rule">{{ t('Ignore lines matching regex') }}<input :aria-label="t('Ignore lines matching regex')" :disabled="!isDesktop" :title="!isDesktop ? t('Regular expression filtering requires the desktop app.') : t('Regex matches original lines before other rules.')" :value="session.textOptions.ignoreLineRegex || ''" placeholder="^DEBUG" @change="updateOption('ignoreLineRegex', ($event.target as HTMLInputElement).value)" /></label>
       <p class="rules-explanation">{{ t('Prefixes match after leading whitespace; regex matches original lines.') }}</p>

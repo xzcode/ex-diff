@@ -531,5 +531,7 @@
   "Penapis paparan tidak mengubah peraturan perbandingan atau penyegerakan.",
   "Toleransi angka mutlak menggunakan perpuluhan biasa; kosongkan untuk menyahaktifkan peraturan.",
   "Dalam toleransi",
-  "Peraturan toleransi angka tidak sah."
+  "Peraturan toleransi angka tidak sah.",
+  "Abaikan komen JSONC",
+  "JSON dengan komen sahaja; rentetan dalam tanda petikan dikekalkan. JSON tidak sah atau koma akhir ditolak. Peraturan ruang kosong lain masih digunakan."
 ]
