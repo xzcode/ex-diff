@@ -506,5 +506,14 @@
   "Criando índice em disco…",
   "Linhas",
   "Prévia truncada; a linha inteira foi comparada.",
-  "Diferenças de registros são indexadas no disco local e carregadas por página. Dados temporários são removidos quando a comparação é fechada normalmente."
+  "Diferenças de registros são indexadas no disco local e carregadas por página. Dados temporários são removidos quando a comparação é fechada normalmente.",
+  "Regras de colunas",
+  "Redefinir regras de colunas",
+  "Chaves adicionais identificam linhas. Colunas ignoradas exibem os valores originais; na mesclagem de linhas existentes, os valores de destino são preservados.",
+  "Chave adicional",
+  "Ignorar valores da coluna",
+  "Diferenças de células ignoradas",
+  "Buscar células, linhas ou chaves",
+  "Localizar e substituir no painel ativo",
+  "Localizar e substituir"
 ]

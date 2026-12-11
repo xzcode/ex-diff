@@ -68,3 +68,17 @@ describe('table value drafts',()=>{
     expect(isDirty(restored)).toBe(true)
   })
 })
+
+describe('ignored columns and explicit row merge',()=>{
+  it('preserves ignored target values on existing rows, copies all values on a new row',()=>{
+    const left=parseDelimited('id,value,stamp\n1,old,local',',')
+    const right=parseDelimited('id,value,stamp\n1,new,remote\n2,added,remote2',',')
+    const options={header:true,columnMode:'header' as const,rowMode:'key' as const,keyColumn:'header:id',ignoreType:true,ignoredColumns:['header:stamp']}
+    const comparison=compareTables(left,right,options)
+    let draft=mergeRow(detachTable(left),right,comparison.rows[0],comparison.columns,'left')
+    expect(draft.rows[1].map(c=>c?.value)).toEqual(['1','new','local'])
+    draft=mergeRow(draft,right,comparison.rows[1],comparison.columns,'left')
+    expect(draft.rows[2].map(c=>c?.value)).toEqual(['2','added','remote2'])
+    expect(left.rows[1].map(c=>c?.value)).toEqual(['1','old','local'])
+  })
+})

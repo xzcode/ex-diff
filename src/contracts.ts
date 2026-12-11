@@ -132,6 +132,8 @@ export interface AssetSettings {
   tableRowMode: 'position' | 'key'
   tableKey: string
   tableIgnoreType: boolean
+  tableExtraKeys?: string[]
+  tableIgnoredColumns?: string[]
   leftSheet: string
   rightSheet: string
 }

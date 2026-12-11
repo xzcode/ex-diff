@@ -2,7 +2,7 @@
 import { translate } from '../lib/i18n'
 import type { Language } from '../contracts'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Columns2, Copy, FileCode2, FolderOpen, ListFilter, Rows3, Save, Search, Settings2, Undo2, WrapText } from 'lucide-vue-next'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDown, ChevronsUp, Columns2, Copy, FileCode2, FolderOpen, ListFilter, Replace, Redo2, Rows3, Save, Search, Settings2, Undo2, WrapText } from 'lucide-vue-next'
 import type { CompareSession, Preferences, Side, TextDiffResult, TextDocument, TextOptions } from '../contracts'
 import { compareText, isDesktop } from '../lib/bridge'
 import { isSideDirty } from '../lib/workspace'
@@ -124,8 +124,12 @@ function selectCurrentFromCursor(side: Side, line: number) {
   current.value = selected
 }
 function navigate(direction: -1 | 1) {
-  if (!rawChanges.length || !editor) return
-  current.value = (current.value + direction + rawChanges.length) % rawChanges.length
+  if (!rawChanges.length) return
+  revealDifference(current.value<0?(direction===1?0:rawChanges.length-1):(current.value+direction+rawChanges.length)%rawChanges.length)
+}
+function revealDifference(index:number) {
+  if (!rawChanges.length || !editor || index<0 || index>=rawChanges.length) return
+  current.value = index
   const change = rawChanges[current.value]!
   const originalLine = Math.max(1, change.originalStartLineNumber)
   const modifiedLine = Math.max(1, change.modifiedStartLineNumber)
@@ -161,8 +165,14 @@ function copyAll(target: Side) {
 function undo() {
   contentEditor(activeSide.value)?.trigger('diff-ex', 'undo', null)
 }
+function redo() {
+  contentEditor(activeSide.value)?.trigger('diff-ex', 'redo', null)
+}
 function find() {
   void contentEditor(activeSide.value)?.getAction('actions.find')?.run()
+}
+function replaceText() {
+  void contentEditor(activeSide.value)?.getAction('editor.action.startFindReplaceAction')?.run()
 }
 
 function syncLocalizedActions() {
@@ -265,19 +275,23 @@ onBeforeUnmount(() => {
   <section class="text-workspace" :aria-label="t('Text comparison')">
     <div class="text-tools">
       <div class="tool-group">
+        <button class="btn-icon" :title="t('First difference')" :aria-label="t('First difference')" :disabled="!rawCount" @click="revealDifference(0)"><ChevronsUp :size="16" /></button>
         <button class="btn-icon" :title="t('Previous difference (Shift+F7)')" :aria-label="t('Previous difference')" :disabled="!rawCount" @click="navigate(-1)"><ArrowUp :size="16" /></button>
         <span class="hunk-counter" :title="t('Visual differences')">{{ currentLabel }}</span>
         <button class="btn-icon" :title="t('Next difference (F7)')" :aria-label="t('Next difference')" :disabled="!rawCount" @click="navigate(1)"><ArrowDown :size="16" /></button>
+        <button class="btn-icon" :title="t('Last difference')" :aria-label="t('Last difference')" :disabled="!rawCount" @click="revealDifference(rawCount-1)"><ChevronsDown :size="16" /></button>
       </div>
       <div class="tool-separator" />
       <div class="tool-group">
         <button class="btn small" :disabled="!ready || current < 0" :title="t('Apply selected original-text difference to left')" @click="merge('left')"><ArrowLeft :size="15" />{{ t('To left') }}</button>
         <button class="btn small" :disabled="!ready || current < 0" :title="t('Apply selected original-text difference to right')" @click="merge('right')">{{ t('To right') }}<ArrowRight :size="15" /></button>
         <button class="btn-icon" :title="t('Undo in focused pane')" :aria-label="t('Undo')" @click="undo"><Undo2 :size="16" /></button>
+        <button class="btn-icon" :title="t('Redo')" :aria-label="t('Redo')" @click="redo"><Redo2 :size="16" /></button>
       </div>
       <div class="toolbar-spacer" />
       <select v-model="syntax" class="syntax-select" :aria-label="t('Syntax language')"><option v-for="[value, label] in codeLanguages" :key="value" :value="value">{{ value === 'auto' ? t('Auto language') : value === 'plaintext' ? t('Text') : label }}</option></select>
       <button class="btn-icon" :title="t('Find in focused pane')" :aria-label="t('Find')" @click="find"><Search :size="16" /></button>
+      <button class="btn-icon" :title="t('Find and replace in focused pane')" :aria-label="t('Find and replace')" @click="replaceText"><Replace :size="16" /></button>
       <button class="btn-icon" :class="{ active: wrap }" :title="t('Word wrap')" :aria-label="t('Word wrap')" :aria-pressed="wrap" @click="wrap = !wrap"><WrapText :size="16" /></button>
       <button class="btn-icon" :class="{ active: collapsed }" :title="t('Collapse unchanged regions')" :aria-label="t('Collapse unchanged regions')" :aria-pressed="collapsed" @click="collapsed = !collapsed"><ListFilter :size="16" /></button>
       <button class="btn-icon" :title="split ? t('Switch to inline view') : t('Switch to side-by-side view')" :aria-label="t('Toggle comparison layout')" @click="split = !split"><Columns2 v-if="split" :size="16" /><Rows3 v-else :size="16" /></button>
@@ -297,7 +311,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="file-headers" :style="{ gridTemplateColumns: `${headerLeftPercent}% 1fr` }">
-      <div v-for="side in sides" :key="side" class="file-header" :class="side">
+      <div v-for="side in sides" :key="side" class="file-header" :class="[side,{focused:activeSide===side}]">
         <span class="side-mark">{{ side === 'left' ? t('LEFT') : t('RIGHT') }}</span>
         <FileCode2 :size="17" class="file-symbol" />
         <div class="file-identity"><strong :title="session[side].name">{{ !session[side].path && ['Untitled', '(missing on left)', '(missing on right)'].includes(session[side].name) ? t(session[side].name) : session[side].name }}<span v-if="dirty(side)" class="dirty-dot" :title="t('Unsaved changes')" /></strong><span :title="session[side].path || ''">{{ session[side].path || t('Unsaved document · paste or open a file') }}</span></div>
@@ -335,4 +349,6 @@ onBeforeUnmount(() => {
 .file-headers,.file-statuses{display:grid;grid-template-columns:1fr 1fr;flex-shrink:0}.file-header{position:relative;display:flex;align-items:center;gap:9px;padding:12px 14px;min-width:0;border-bottom:1px solid var(--border);background:var(--panel-alt)}.file-header:first-child{border-right:1px solid var(--border)}.side-mark{font-size:9px;font-weight:750;letter-spacing:1px;color:var(--muted);flex-shrink:0}.file-symbol{color:var(--accent);flex-shrink:0}.right .file-symbol{color:var(--green)}.file-identity{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}.file-identity strong{font-size:12px;display:flex;gap:7px;align-items:center;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.file-identity>span{font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dirty-dot{width:6px;height:6px;background:var(--amber);border-radius:50%;display:inline-block;flex-shrink:0}.file-menu{position:static}.file-menu summary{cursor:pointer;display:flex;width:20px;height:30px;align-items:center;justify-content:center;list-style:none;border-radius:4px;color:var(--muted)}.file-menu summary::-webkit-details-marker{display:none}.file-menu[open] summary,.file-menu summary:hover{background:var(--bg);color:var(--text)}.file-menu-popover{position:absolute;top:calc(100% - 2px);right:8px;z-index:12;width:240px;max-width:calc(100% - 16px);max-height:35vh;overflow:auto;box-shadow:0 12px 30px #0004;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:4px}.file-menu-popover button{display:flex;gap:8px;align-items:center;background:transparent;border:0;padding:8px;text-align:left;font-size:12px;color:var(--text);border-radius:4px}.file-menu-popover button:hover{background:var(--panel-alt)}.file-menu-popover label:not(.check-label){display:flex;flex-direction:column;gap:6px;padding:8px;font-size:11px;color:var(--muted)}.file-menu-popover select{font-size:12px;padding:6px;color:var(--text)}.file-menu-popover .check-label{padding:8px;font-size:12px}.monaco-host{flex:1;min-height:0;overflow:hidden}.file-statuses{border-top:1px solid var(--border);background:var(--panel-alt)}.file-statuses>div{display:flex;align-items:center;gap:15px;min-width:0;padding:7px 14px;font-size:10px;color:var(--muted)}.file-statuses>div:first-child{border-right:1px solid var(--border)}.cursor-info{margin-left:auto;white-space:nowrap}.comparison-summary{display:flex;align-items:center;gap:15px;padding:9px 14px;min-height:36px;font-size:11px;border-top:1px solid var(--border)}.equal-status{display:flex;align-items:center;gap:5px;color:var(--green)}.stat.added{color:var(--green)}.stat.removed{color:var(--red)}.stat.modified{color:var(--amber)}.muted,.status-note{color:var(--muted)}.status-note{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rule-badge{font-size:10px;background:var(--panel-alt);color:var(--muted);padding:3px 6px;border-radius:3px}.compare-error{padding:10px 16px;color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--panel));font-size:12px;border-bottom:1px solid var(--border);white-space:pre-wrap}.mixed-note{padding:8px 16px;color:var(--amber);font-size:11px;background:color-mix(in srgb,var(--amber) 7%,var(--panel));line-height:1.5;border-bottom:1px solid var(--border)}
 @media(max-width:850px){.text-tools{gap:3px;padding:7px}.syntax-select{width:90px}.file-header{padding:10px 8px;gap:5px}.side-mark{display:none}.file-statuses>div{padding:6px 8px;gap:8px}.comparison-summary{flex-wrap:wrap;gap:8px}.status-note{display:none}.rules-panel{gap:10px}.small{padding:4px 6px}}
 .prefix-rule,.regex-rule{flex:1;min-width:200px;align-items:flex-start!important;flex-direction:column;gap:5px!important}.prefix-rule textarea,.regex-rule input{width:100%}.prefix-rule textarea{min-height:48px;font:12px var(--mono)}.regex-rule input{font:12px var(--mono)}
+.file-header.focused{box-shadow:inset 0 -2px var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--panel))!important}
+.file-header.focused .side-mark{color:var(--accent)}
 </style>

@@ -198,3 +198,7 @@ EX Diff is a comparison and merge tool. Database and SSH/SFTP comparisons are re
 ### Naming and upgrade compatibility
 
 The project is now **EX Diff** at [xzcode/ex-diff](https://github.com/xzcode/ex-diff). The desktop display name changes from the former Diff EX name. Existing `diff-ex` and `diff-ex-cli` commands, application identifier, workspace storage and `.diffexbatch` associations are retained deliberately. Historical release assets and their checksums remain unchanged. Version 0.1.1 is a development candidate until its builds and installed checks pass.
+
+### M17 comparison refinements (development branch)
+
+Text compare provides direct first/last difference navigation, a visible active pane, redo and a focused-pane Find and Replace command. In table compare, choose the primary key, open **Column rules** to add further key columns or ignore matched non-key column values, and search raw cell values on either side. Ignored value differences have a separate count and subdued styling. Missing rows and missing columns remain significant. Existing ignored target values are kept when merging a row; explicitly copying a cell still uses its original value, and inserting an entire new row copies all mapped values. Rules persist in existing v1 workspaces. These changes are under CI acceptance, not yet in the public release.

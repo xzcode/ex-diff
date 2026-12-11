@@ -43,7 +43,7 @@ function validDbOptions(v:unknown):v is DbOptions{
 export const defaultAssetSettings = (): AssetSettings => ({
   binaryOffset: 0, binaryPageSize: 512, imageMode: 'side', imageTolerance: 0, imageMix: 50,
   tableDelimiter: 'auto', tableEncoding: 'auto', tableHeader: true, tableColumnMode: 'position',
-  tableRowMode: 'position', tableKey: '', tableIgnoreType: false, leftSheet: '', rightSheet: '',
+  tableRowMode: 'position', tableKey: '', tableIgnoreType: false, tableExtraKeys: [], tableIgnoredColumns: [], leftSheet: '', rightSheet: '',
 })
 function validAsset(value: unknown): value is AssetRef | null {
   if (value === null) return true
@@ -73,7 +73,8 @@ function validAssetSettings(value: unknown): boolean {
     Number.isFinite(p.imageMix) && p.imageMix >= 0 && p.imageMix <= 100 &&
     ['auto',',','\t',';','|'].includes(p.tableDelimiter) && ['auto','utf-8','utf-16le','utf-16be','gb18030','shift_jis','windows-1252'].includes(p.tableEncoding) &&
     typeof p.tableHeader === 'boolean' && ['position','header'].includes(p.tableColumnMode) && ['position','key'].includes(p.tableRowMode) &&
-    typeof p.tableKey === 'string' && typeof p.tableIgnoreType === 'boolean' && typeof p.leftSheet === 'string' && typeof p.rightSheet === 'string'
+    typeof p.tableKey === 'string' && typeof p.tableIgnoreType === 'boolean' &&
+    [p.tableExtraKeys,p.tableIgnoredColumns].every(v=>Array.isArray(v)&&v.every(k=>typeof k==='string'&&!!k)&&new Set(v).size===v.length) && typeof p.leftSheet === 'string' && typeof p.rightSheet === 'string'
 }
 export const newDocument = (): TextDocument => ({ path: null, name: 'Untitled', content: '', encoding: 'UTF-8', bom: false, lineEnding: 'lf', fingerprint: null, byteLength: 0 })
 export const metadataSignature = (doc: TextDocument): string => JSON.stringify([doc.encoding.toLowerCase(), doc.bom, doc.lineEnding])

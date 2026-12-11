@@ -506,5 +506,14 @@
   "Membangun indeks disk…",
   "Baris",
   "Pratinjau terpotong; seluruh baris telah dibandingkan.",
-  "Perbedaan rekaman diindeks pada disk lokal dan dimuat per halaman. Data sementara dihapus saat perbandingan ditutup secara normal."
+  "Perbedaan rekaman diindeks pada disk lokal dan dimuat per halaman. Data sementara dihapus saat perbandingan ditutup secara normal.",
+  "Aturan kolom",
+  "Reset aturan kolom",
+  "Kolom kunci tambahan mengidentifikasi baris. Kolom yang diabaikan tetap menampilkan nilai asli; nilai target yang ada dipertahankan saat menggabungkan baris.",
+  "Kunci tambahan",
+  "Abaikan nilai kolom",
+  "Perbedaan sel yang diabaikan",
+  "Cari sel, baris, atau kunci",
+  "Cari dan ganti di panel aktif",
+  "Cari dan ganti"
 ]
