@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { findRenameCandidates } from '../lib/renames'
+import { countEntries, reviewRows, differenceIndex, makeFolderReport, folderReportHtml, type FolderReviewOptions, type ReviewKind } from '../lib/folder-review'
 import { translate } from '../lib/i18n'
 import type { Language } from '../contracts'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowDown, ArrowLeftRight, ArrowRight, Check, ChevronDown, FileCode2, Folder, FolderOpen, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Square, X, AlertTriangle } from 'lucide-vue-next'
+import { ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDown, ChevronsUp, Download, FileCode2, Folder, FolderOpen, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Square, X, AlertTriangle } from 'lucide-vue-next'
 import type { CompareSession, DirectoryEntry, DirectoryOptions, DirectoryResult, EntryStatus, SyncMode, SyncPlan, SyncResult } from '../contracts'
-import { cancelJob, chooseDirectory, compareFolders, discardSync, executeSync, isDesktop, previewSync } from '../lib/bridge'
+import { cancelJob, chooseDirectory, compareFolders, discardSync, executeSync, isDesktop, previewSync, chooseSavePath, writeText } from '../lib/bridge'
 const props = defineProps<{ session: CompareSession; language: Language }>()
 const emit = defineEmits<{
   'update-roots': [left: string, right: string]
@@ -20,6 +21,12 @@ const job = ref('')
 const query = ref('')
 const filter = ref<EntryStatus | 'all' | 'changed' | 'moves'>('all')
 const settings = ref(false)
+const kindFilter = ref<ReviewKind>('all')
+const extensions = ref('')
+const reportScope = ref<'all'|'filtered'>('filtered')
+const reportFormat = ref<'html'|'json'>('html')
+const reporting = ref(false)
+const reportNotice = ref('')
 const plan = ref<SyncPlan | null>(null)
 const outcome = ref<SyncResult | null>(null)
 const mode = ref<SyncMode>('leftToRight')
@@ -34,19 +41,45 @@ let alive = true
 let epoch = 0
 const movePairs = computed(() => props.session.directoryOptions.method === 'content' ? findRenameCandidates(results.value?.entries || []) : [])
 const moveByPath = computed(() => new Map(movePairs.value.flatMap(pair => [[pair.left.relativePath, pair] as const, [pair.right.relativePath, pair] as const])))
-const rows = computed(() => {
-  const q = query.value.toLowerCase()
-  return (results.value?.entries || []).filter(e => (filter.value === 'all' || (filter.value === 'changed' ? e.status !== 'same' : filter.value === 'moves' ? moveByPath.value.has(e.relativePath) : e.status === filter.value)) && (!q || e.relativePath.toLowerCase().includes(q) || !!moveByPath.value.get(e.relativePath)?.left.relativePath.toLowerCase().includes(q) || !!moveByPath.value.get(e.relativePath)?.right.relativePath.toLowerCase().includes(q)))
-    .slice().sort((a, b) => direction.value * (sort.value === 'path' ? a.relativePath.localeCompare(b.relativePath) : sort.value === 'status' ? a.status.localeCompare(b.status) || a.relativePath.localeCompare(b.relativePath) : (a[sort.value]?.size ?? -1) - (b[sort.value]?.size ?? -1)))
-})
-const first = computed(() => Math.max(0, Math.floor(scrollTop.value / 37) - 8))
+const reviewOptions = computed<FolderReviewOptions>(()=>({status:filter.value,kind:kindFilter.value,query:query.value,extensions:extensions.value,sort:sort.value,descending:direction.value===-1}))
+const rows = computed(() => reviewRows(results.value?.entries||[],reviewOptions.value,moveByPath.value))
+const first = computed(() => Math.min(rows.value.length,Math.max(0, Math.floor(scrollTop.value / 37) - 8)))
 const last = computed(() => Math.min(rows.value.length, first.value + Math.ceil(viewportHeight.value / 37) + 16))
 const visibleRows = computed(() => rows.value.slice(first.value, last.value))
-const counts = computed(() => {
-  const c = { same: 0, different: 0, leftOnly: 0, rightOnly: 0, conflict: 0, error: 0 }
-  results.value?.entries.forEach(e => c[e.status]++)
-  return c
-})
+const counts = computed(() => countEntries(results.value?.entries||[]))
+const reviewedDifferences = computed(()=>rows.value.filter(row=>row.status!=='same'))
+const selectedDifference = computed(()=>reviewedDifferences.value.findIndex(row=>row.relativePath===selected.value))
+function resetReview(){
+  filter.value='all';kindFilter.value='all';extensions.value='';query.value=''
+}
+async function jumpDifference(where:'first'|'last'|'previous'|'next',focus=false){
+  const i=differenceIndex(rows.value,selected.value,where)
+  if(i<0)return
+  selected.value=rows.value[i]!.relativePath
+  const el=viewport.value
+  if(!el)return
+  const header=38,rowHeight=37,top=header+i*rowHeight
+  if(top<el.scrollTop+header)el.scrollTop=i*rowHeight
+  else if(top+rowHeight>el.scrollTop+el.clientHeight)el.scrollTop=top+rowHeight-el.clientHeight
+  scrollTop.value=el.scrollTop
+  if(focus){await nextTick();el.querySelector<HTMLElement>('.directory-file.selected')?.focus({preventScroll:true})}
+}
+async function saveReviewReport(){
+  const snapshot=results.value
+  if(!snapshot||!isDesktop||busy.value||reporting.value)return
+  reporting.value=true;reportNotice.value='';error.value=''
+  try{
+    const format=reportFormat.value
+    const report=makeFolderReport(snapshot,props.session.directoryOptions,reviewOptions.value,reportScope.value,movePairs.value,new Date().toISOString())
+    const path=await chooseSavePath('ex-diff-folder-report.'+format)
+    if(!path||!alive||results.value!==snapshot)return
+    const content=format==='html'?folderReportHtml(report):JSON.stringify(report,null,2)
+    // New files only: native no-clobber save refuses an existing file or alias.
+    await writeText({path,content,encoding:'UTF-8',bom:false,lineEnding:'lf',expectedFingerprint:null})
+    if(alive)reportNotice.value=tr('Saved {0}',path)
+  }catch(e){if(alive)error.value=String(e)}
+  finally{if(alive)reporting.value=false}
+}
 const executable = computed(() => plan.value?.operations.filter(o => o.action !== 'conflict').length || 0)
 const conflicts = computed(() => plan.value?.operations.filter(o => o.action === 'conflict').length || 0)
 const statusText = (s: EntryStatus) => ({ same: tr('Identical'), different: tr('Modified'), leftOnly: tr('Left only'), rightOnly: tr('Right only'), conflict: tr('Type conflict'), error: tr('Read error') }[s])
@@ -58,17 +91,17 @@ async function clearPlan() {
   if (old && isDesktop) await discardSync(old.id).catch(() => undefined)
 }
 watch(() => [props.session.leftRoot, props.session.rightRoot, JSON.stringify(props.session.directoryOptions)], () => {
-  epoch++; results.value = null; outcome.value = null; error.value = ''; if (filter.value === 'moves') filter.value = 'all'; void clearPlan()
+  epoch++; results.value = null; outcome.value = null; error.value = ''; reportNotice.value=''; selected.value=''; if (filter.value === 'moves') filter.value = 'all'; void clearPlan()
 })
 watch(mode, () => { void clearPlan() })
-watch([query, filter, sort, direction], () => { scrollTop.value = 0; if (viewport.value) viewport.value.scrollTop = 0 })
+watch([query, filter, sort, direction,kindFilter,extensions], () => { selected.value='';scrollTop.value = 0; if (viewport.value) viewport.value.scrollTop = 0 })
 async function browse(side: 'left' | 'right') {
   try { const p = await chooseDirectory(); if (p) emit('update-roots', side === 'left' ? p : props.session.leftRoot, side === 'right' ? p : props.session.rightRoot) } catch (e) { error.value = String(e) }
 }
 async function compare() {
   if (!isDesktop || busy.value || !props.session.leftRoot || !props.session.rightRoot) return
   const revision = ++epoch
-  busy.value = 'compare'; error.value = ''; job.value = crypto.randomUUID()
+  busy.value = 'compare'; error.value = ''; results.value=null; selected.value='';reportNotice.value='';job.value = crypto.randomUUID()
   await clearPlan()
   try {
     const value = await compareFolders(props.session.leftRoot, props.session.rightRoot, props.session.directoryOptions, job.value)
@@ -93,12 +126,13 @@ async function run() {
   busy.value = 'sync'; error.value = ''; job.value = crypto.randomUUID()
   const id = plan.value.id
   try { outcome.value = await executeSync(id, job.value); plan.value = null; results.value = null }
-  catch (e) { error.value = String(e); plan.value = null }
+  catch (e) { error.value = String(e); plan.value = null; results.value=null }
   finally { if (alive) { busy.value = ''; job.value = '' } }
 }
 function setOption(key: keyof DirectoryOptions, value: unknown) { emit('update-options', { ...props.session.directoryOptions, [key]: value }) }
 function changeSort(v: typeof sort.value) { if (sort.value === v) direction.value *= -1; else { sort.value = v; direction.value = 1 } }
 function openEntry(e: DirectoryEntry) {
+  if(busy.value||!results.value||e.status==='error'||e.status==='conflict')return
   const pair = moveByPath.value.get(e.relativePath)
   if (pair) {
     emit('open-file', { ...pair.left, right: pair.right.right, status: 'same' }, props.session.leftRoot, props.session.rightRoot, pair.right.relativePath)
@@ -128,13 +162,32 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); if (job.value) vo
     <div v-if="error" class="error-banner" role="alert"><AlertTriangle :size="16" /><span>{{ error }}</span><button class="btn-icon" @click="error = ''"><X :size="15" /></button></div>
     <div v-if="outcome" class="sync-outcome"><ShieldCheck :size="20" /><div><strong>{{ tr('Synchronization finished') }}</strong><p>{{ tr('Completed') }} {{ outcome.completed }} · {{ tr('Skipped') }} {{ outcome.skipped }} · {{ tr('Errors') }} {{ outcome.errors.length }}</p><p v-if="outcome.backupRoot" class="selectable">{{ tr('Backups:') }} {{ outcome.backupRoot }}</p><pre v-if="outcome.errors.length">{{ outcome.errors.join('\n') }}</pre></div><button class="btn" @click="compare">{{ tr('Compare again') }}</button></div>
     <div class="folder-filters"><div class="filter-tabs"><button :class="{ active: filter === 'all' }" @click="filter = 'all'">{{ tr('All files') }} <span>{{ results?.entries.length ?? '—' }}</span></button><button :class="{ active: filter === 'changed' }" @click="filter = 'changed'">{{ tr('Differences') }} <span>{{ results ? results.entries.length - counts.same : '—' }}</span></button><button v-if="movePairs.length" :class="{ active: filter === 'moves' }" @click="filter = 'moves'">{{ tr('Possible moves') }} <span>{{ movePairs.length }}</span></button><select v-model="filter" :aria-label="tr('Filter status')"><option v-if="movePairs.length" value="moves">{{ tr('Possible moves') }}</option><option value="all">{{ tr('All statuses') }}</option><option value="changed">{{ tr('All differences') }}</option><option v-for="s in (['same', 'different', 'leftOnly', 'rightOnly', 'conflict', 'error'] as const)" :key="s" :value="s">{{ statusText(s) }} ({{ counts[s] }})</option></select></div><label class="table-search"><Search :size="15" /><input v-model="query" :placeholder="tr('Filter by file path…')"></label></div>
+    <div class="folder-review-tools" :title="tr('Display filters do not change comparison or synchronization rules.')">
+      <label>{{ tr('File type') }} <select v-model="kindFilter" :aria-label="tr('File type')"><option value="all">{{ tr('All entry types') }}</option><option value="file">{{ tr('Regular files') }}</option><option value="directory">{{ tr('Folders') }}</option><option value="symlink">{{ tr('Symbolic links') }}</option></select></label>
+      <label>{{ tr('Extensions') }} <input v-model="extensions" :aria-label="tr('Extensions')" placeholder=".txt, .json, .tar.gz"/></label>
+      <button class="btn" @click="resetReview">{{ tr('Clear filters') }}</button>
+      <div class="folder-difference-nav">
+        <button class="btn-icon" :disabled="!!busy||!reviewedDifferences.length" :title="tr('First difference')" :aria-label="tr('First difference')" @click="jumpDifference('first')"><ChevronsUp :size="16"/></button>
+        <button class="btn-icon" :disabled="!!busy||!reviewedDifferences.length" :title="tr('Previous difference')" :aria-label="tr('Previous difference')" @click="jumpDifference('previous')"><ArrowUp :size="16"/></button>
+        <span class="muted">{{ selectedDifference+1 }} / {{ reviewedDifferences.length }}</span>
+        <button class="btn-icon" :disabled="!!busy||!reviewedDifferences.length" :title="tr('Next difference')" :aria-label="tr('Next difference')" @click="jumpDifference('next')"><ArrowDown :size="16"/></button>
+        <button class="btn-icon" :disabled="!!busy||!reviewedDifferences.length" :title="tr('Last difference')" :aria-label="tr('Last difference')" @click="jumpDifference('last')"><ChevronsDown :size="16"/></button>
+      </div>
+    </div>
+    <div v-if="results" class="folder-report-bar">
+      <span class="muted">{{ tr('Showing {0} of {1} entries',rows.length,results.entries.length) }}</span>
+      <label><select v-model="reportScope" :aria-label="tr('Report scope')" :disabled="reporting"><option value="filtered">{{ tr('Filtered results') }}</option><option value="all">{{ tr('All results') }}</option></select></label>
+      <select v-model="reportFormat" :aria-label="tr('Report format')" :disabled="reporting"><option value="html">HTML</option><option value="json">JSON</option></select>
+      <button class="btn" :disabled="!!busy||reporting||!isDesktop" @click="saveReviewReport"><Download :size="15"/>{{ tr('Export report') }}</button>
+      <span v-if="reportNotice" role="status" class="muted selectable">{{ reportNotice }}</span>
+    </div>
     <div v-if="filter === 'moves'" class="notice">{{ tr('Unique equal-content paths are possible moves; synchronization is unchanged.') }}</div>
     <div class="directory-table" ref="viewport" @scroll="scrollTop = ($event.target as HTMLElement).scrollTop">
       <div class="directory-table-head directory-row"><button @click="changeSort('path')">{{ tr('NAME / RELATIVE PATH') }}<ChevronDown :size="13" /></button><button @click="changeSort('status')">{{ tr('STATUS') }}<ChevronDown :size="13" /></button><button @click="changeSort('left')">{{ tr('LEFT SIZE') }}</button><button @click="changeSort('right')">{{ tr('RIGHT SIZE') }}</button></div>
       <div v-if="!results" class="folder-empty"><div class="empty-folders"><Folder :size="42" :stroke-width="1.3"/><ArrowLeftRight :size="23"/><Folder :size="42" :stroke-width="1.3"/></div><h3>{{ tr('Two folders. A clear picture.') }}</h3><p>{{ tr('Choose your left and right folders to see what changed.') }}</p><span class="muted small">{{ tr('Recursive comparison · Content hashes · Safe synchronization') }}</span></div>
       <template v-else>
         <div :style="{ height: first * 37 + 'px' }" />
-        <div v-for="entry in visibleRows" :key="entry.relativePath" class="directory-row directory-file" :class="[{ selected: selected === entry.relativePath }, 'status-' + entry.status]" tabindex="0" :title="entry.error || (moveByPath.get(entry.relativePath) ? moveByPath.get(entry.relativePath)!.left.relativePath + ' ↔ ' + moveByPath.get(entry.relativePath)!.right.relativePath : entry.relativePath)" @click="selected = entry.relativePath" @dblclick="openEntry(entry)" @keydown.enter="openEntry(entry)">
+        <div v-for="entry in visibleRows" :key="entry.relativePath" class="directory-row directory-file" :class="[{ selected: selected === entry.relativePath }, 'status-' + entry.status]" tabindex="0" :title="entry.error || (moveByPath.get(entry.relativePath) ? moveByPath.get(entry.relativePath)!.left.relativePath + ' ↔ ' + moveByPath.get(entry.relativePath)!.right.relativePath : entry.relativePath)" @focus="selected = entry.relativePath" @click="selected = entry.relativePath" @dblclick="openEntry(entry)" @keydown.enter="openEntry(entry)" @keydown.up.prevent="jumpDifference('previous',true)" @keydown.down.prevent="jumpDifference('next',true)" :aria-current="selected===entry.relativePath ? 'true' : undefined">
           <div class="file-name"><Folder v-if="(entry.left || entry.right)?.kind === 'directory'" :size="17" class="folder-icon" /><FileCode2 v-else :size="16" /><span>{{ entry.relativePath }}<template v-if="moveByPath.has(entry.relativePath)"> ↔ {{ entry.status === 'leftOnly' ? moveByPath.get(entry.relativePath)?.right.relativePath : moveByPath.get(entry.relativePath)?.left.relativePath }}</template></span></div><span class="status-label"><i />{{ moveByPath.has(entry.relativePath) ? tr('Possible move') : statusText(entry.status) }}</span><span class="file-size">{{ entry.left?.kind === 'directory' ? '—' : bytes(entry.left?.size) }}</span><span class="file-size">{{ entry.right?.kind === 'directory' ? '—' : bytes(entry.right?.size) }}</span>
         </div>
         <div :style="{ height: (rows.length - last) * 37 + 'px' }" />
@@ -149,4 +202,11 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); if (job.value) vo
 <style scoped>
 .folder-workspace{display:flex;flex-direction:column;height:100%;min-height:0}.folder-toolbar{justify-content:space-between}.folder-paths{display:grid;grid-template-columns:1fr 36px 1fr;gap:10px;padding:20px 22px;border-bottom:1px solid var(--border);background:var(--panel)}.folder-path>span{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:1.2px;color:var(--muted);margin-bottom:10px;font-weight:600}.folder-path>div{display:flex;align-items:center;gap:10px;background:var(--bg);padding:0 8px 0 12px;border:1px solid var(--border);border-radius:7px}.folder-path input{border:0;background:none;width:100%;padding:10px 0}.swap-folders{align-self:end;margin-bottom:3px}.folder-options{padding:14px 22px;display:flex;flex-wrap:wrap;gap:20px;align-items:center;border-bottom:1px solid var(--border)}.folder-options label{font-size:12px;display:flex;align-items:center;gap:7px}.exclude-field{flex:1;min-width:230px}.exclude-field textarea{flex:1}.folder-filters{display:flex;justify-content:space-between;gap:20px;padding:12px 22px;border-bottom:1px solid var(--border);background:var(--panel)}.filter-tabs{display:flex;gap:8px;align-items:center}.filter-tabs>button{padding:6px 10px;border-radius:6px;color:var(--muted);font-size:12px}.filter-tabs>button.active{color:var(--text);background:var(--panel-alt)}.filter-tabs button span{font-family:var(--mono);margin-left:6px;color:var(--muted)}.filter-tabs select{font-size:11px;padding:5px;min-height:29px}.table-search{display:flex;gap:8px;align-items:center;color:var(--muted);width:220px}.table-search input{background:none;border:0;padding:4px;width:100%;font-size:12px}.directory-table{flex:1;min-height:0;overflow:auto;position:relative}.directory-row{display:grid;grid-template-columns:minmax(240px,1fr) 150px 112px 112px;align-items:center;padding:0 22px;gap:16px;min-width:690px}.directory-table-head{height:38px;background:var(--panel-alt);position:sticky;top:0;z-index:1;border-bottom:1px solid var(--border);color:var(--muted)}.directory-table-head button{display:flex;gap:6px;align-items:center;font-size:10px;font-weight:600;letter-spacing:.8px;padding:0}.directory-table-head button:nth-last-child(-n+2){justify-content:flex-end}.directory-file{height:37px;border-bottom:1px solid color-mix(in srgb,var(--border) 50%,transparent);font-size:12px}.directory-file:hover,.directory-file.selected{background:var(--panel-alt)}.directory-file.selected{box-shadow:inset 2px 0 var(--accent)}.file-name{display:flex;gap:10px;align-items:center;overflow:hidden}.file-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.file-name svg{flex-shrink:0;color:var(--muted)}.file-name .folder-icon{color:var(--amber)}.file-size{font-family:var(--mono);font-size:11px;text-align:right;color:var(--muted)}.status-label{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted)}.status-label i{width:5px;height:5px;border-radius:50%;background:currentColor}.status-different .status-label,.status-conflict .status-label{color:var(--amber)}.status-leftOnly .status-label{color:var(--red)}.status-rightOnly .status-label{color:var(--green)}.status-error .status-label{color:var(--red)}.folder-empty{display:flex;align-items:center;flex-direction:column;padding:92px 22px;text-align:center}.empty-folders{display:flex;align-items:center;gap:26px;color:var(--muted);margin-bottom:22px}.empty-folders svg:first-child{color:var(--accent)}.empty-folders svg:last-child{color:var(--green)}.folder-empty h3{font-size:19px;font-weight:500;margin:0 0 11px}.folder-empty p{color:var(--muted);font-size:13px;margin:0 0 22px}.folder-footer{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:14px 22px;border-top:1px solid var(--border);background:var(--panel)}.folder-footer select{max-width:225px;font-size:12px}.sync-modal{width:min(900px,95vw)}.sync-summary{display:flex;gap:25px;padding:15px 0}.sync-summary>span{display:flex;gap:7px;align-items:center;font-size:13px}.sync-roots{display:flex;gap:8px;flex-direction:column;font:11px var(--mono);color:var(--muted);padding:12px;border:1px solid var(--border);border-radius:7px;overflow-wrap:anywhere}.sync-operations{overflow:auto;max-height:40vh;margin:16px 0}.sync-operation{display:grid;grid-template-columns:160px 1fr 85px;gap:14px;font-size:12px;padding:10px;border-bottom:1px solid var(--border)}.sync-operation code{font:11px var(--mono);overflow-wrap:anywhere;user-select:text}.sync-operation>span:last-child{text-align:right}.sync-outcome{display:flex;align-items:flex-start;gap:12px;margin:12px 22px;padding:14px;border:1px solid var(--border);border-radius:7px;background:var(--panel-alt)}.sync-outcome>svg{color:var(--green);flex-shrink:0}.sync-outcome>div{flex:1;min-width:0}.sync-outcome p{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.sync-outcome pre{font-size:11px;white-space:pre-wrap;max-height:140px;overflow:auto;color:var(--red)}.empty-result{padding:50px;text-align:center;font-size:13px;color:var(--muted)}
 .status-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folder-review-tools,.folder-report-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 12px;background:var(--panel);border-bottom:1px solid var(--border);font-size:12px;flex-shrink:0}
+.folder-review-tools label{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.folder-review-tools input{width:148px;min-width:100px}.folder-review-tools select{max-width:150px}
+.folder-difference-nav{display:flex;align-items:center;gap:3px;margin-left:auto}.folder-difference-nav span{min-width:60px;text-align:center;font-variant-numeric:tabular-nums}
+.folder-report-bar>span:first-child{margin-right:auto}.folder-report-bar>span[role=status]{overflow-wrap:anywhere;max-width:100%}
+.folder-report-bar select{max-width:180px}.directory-file.selected{box-shadow:inset 3px 0 var(--accent);outline:1px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:-1px}
+@media(max-height:680px){.folder-paths{padding:10px 12px}.folder-filters{padding:8px 12px}.folder-footer{padding:8px 12px}}
 </style>

@@ -515,5 +515,18 @@
   "Diferenças de células ignoradas",
   "Buscar células, linhas ou chaves",
   "Localizar e substituir no painel ativo",
-  "Localizar e substituir"
+  "Localizar e substituir",
+  "Tipo de arquivo",
+  "Arquivos regulares",
+  "Links simbólicos",
+  "Extensões",
+  "Limpar filtros",
+  "Exibindo {0} de {1} itens",
+  "Escopo do relatório",
+  "Resultados filtrados",
+  "Todos os resultados",
+  "Formato do relatório",
+  "Exportar relatório",
+  "Todos os tipos",
+  "Os filtros de exibição não alteram as regras de comparação ou sincronização."
 ]

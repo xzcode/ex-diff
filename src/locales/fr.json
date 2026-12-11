@@ -515,5 +515,18 @@
   "Différences de cellules ignorées",
   "Rechercher des cellules, lignes ou clés",
   "Rechercher et remplacer dans le volet actif",
-  "Rechercher et remplacer"
+  "Rechercher et remplacer",
+  "Type de fichier",
+  "Fichiers ordinaires",
+  "Liens symboliques",
+  "Extensions",
+  "Effacer les filtres",
+  "{0} entrées sur {1} affichées",
+  "Périmètre du rapport",
+  "Résultats filtrés",
+  "Tous les résultats",
+  "Format du rapport",
+  "Exporter le rapport",
+  "Tous les types",
+  "Les filtres d’affichage ne modifient pas les règles de comparaison ou de synchronisation."
 ]
