@@ -165,7 +165,7 @@ fn jsonc_lines(lines: &[(&str, Ending)]) -> Result<Vec<Option<String>>, String> 
             }
             if separator {
                 if !ch.is_whitespace()
-                    && output.chars().last().is_some_and(|c| !c.is_whitespace())
+                    && output.chars().next_back().is_some_and(|c| !c.is_whitespace())
                 {
                     output.push(' ');
                 }
@@ -190,7 +190,7 @@ fn jsonc_lines(lines: &[(&str, Ending)]) -> Result<Vec<Option<String>>, String> 
     if block {
         return Err("JSONC comment filtering found an unclosed block comment.".into());
     }
-    serde_json::from_str::<serde::de::IgnoredAny>(&validation)
+    serde_json::from_str::<serde_json::Value>(&validation)
         .map_err(|e| format!("JSONC comment filtering requires valid JSON plus comments: {e}"))?;
     Ok(masked)
 }
@@ -462,4 +462,67 @@ mod tests {
         assert!(compare_text(" x ", "x", &options).unwrap().equal);
         assert!(!compare_text("a b", "ab", &options).unwrap().equal);
     }
+    #[test]
+    fn jsonc_rules_preserve_quoted_content_and_original_coordinates() {
+        let options = TextOptions {
+            ignore_jsonc_comments: true,
+            whitespace: Whitespace::Trim,
+            ..TextOptions::default()
+        };
+        let left = "{\n  // left\n  \"url\": \"https://example.test/a//b\",\n  \"value\": 1 /* old */\n}";
+        let right = "{\n  /* right\n    comment */\n  \"url\": \"https://example.test/a//b\",\n  \"value\": 1 /* new */\n}";
+        assert!(compare_text(left, right, &options).unwrap().equal);
+        let changed = right.replace("\"value\": 1", "\"value\": 2");
+        assert_eq!(
+            compare_text(left, &changed, &options).unwrap().hunks,
+            vec![TextHunk {
+                left_start: 3,
+                left_end: 4,
+                right_start: 4,
+                right_end: 5,
+            }]
+        );
+        assert!(
+            !compare_text(
+                r#"{"s":"escaped \" /* old */"}"#,
+                r#"{"s":"escaped \" /* new */"}"#,
+                &options,
+            )
+            .unwrap()
+            .equal
+        );
+        assert!(
+            compare_text(
+                r#"{"s":"// literal"}"#,
+                r#"{"s":"// literal"} /* comment */"#,
+                &options,
+            )
+            .unwrap()
+            .equal
+        );
+        assert!(
+            !compare_text(left, right, &TextOptions::default())
+                .unwrap()
+                .equal
+        );
+    }
+
+    #[test]
+    fn jsonc_rules_refuse_malformed_and_token_fusion_inputs() {
+        let options = TextOptions {
+            ignore_jsonc_comments: true,
+            ..TextOptions::default()
+        };
+        for invalid in [
+            r#"{"x":1/* separator */2}"#,
+            r#"{"x":1,}"#,
+            r#"{"x":1} /* missing close"#,
+            r#"{"x":"missing quote}"#,
+            r#"{"x":tr/* separator */ue}"#,
+            r#"{"x":"\q"}"#,
+        ] {
+            assert!(compare_text(invalid, r#"{"x":12}"#, &options).is_err());
+        }
+    }
+
 }

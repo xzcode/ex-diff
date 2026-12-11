@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — M19 precise comparison rules
+
+- Per-column exact decimal numeric tolerance, separate tolerated counts and preserved within-tolerance merge targets.
+- Opt-in JSONC comment filtering for valid JSON with line/block comments, protecting string values, token boundaries and original line coordinates.
+- Preserve raw Monaco diff and merge semantics; reject malformed JSONC or trailing commas instead of claiming equality. Backward-compatible preferences, twelve-language controls and targeted acceptance coverage.
+
 ## Unreleased — M18 folder review
 
 - Combine directory status, entry type, relative-path and extension filters; reset the review without changing scan or sync rules.
