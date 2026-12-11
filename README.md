@@ -206,3 +206,5 @@ Text compare provides direct first/last difference navigation, a visible active 
 ### M18 folder review (development branch)
 
 Filter a completed folder comparison by status, file type, relative path and comma/space-separated extensions (including compound suffixes). First/previous/next/last difference navigation traverses the full filtered result, including off-screen virtual rows. Export a read-only JSON snapshot or a standalone English HTML table for all results or just the filtered view. Reports preserve method/exclusions, full and included counts, paths, file metadata and possible-move hints; HTML escapes filenames and diagnostics. Reports may contain sensitive paths, use an in-memory snapshot, and save to new files only. Display filters do not alter comparison or existing local synchronization plans. Native desktop scanning/report saving required; CI and manual native UI acceptance pending.
+
+Table comparison supports opt-in per-column absolute plain-decimal tolerance, counted separately from exact differences; raw values and exact key matching are preserved. Existing row merges retain values within tolerance. Unsupported numeric syntax stays exact.

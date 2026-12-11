@@ -529,7 +529,10 @@ export const english = [
   "Report format",
   "Export report",
   "All entry types",
-  "Display filters do not change comparison or synchronization rules."
+  "Display filters do not change comparison or synchronization rules.",
+  "Absolute numeric tolerance uses plain decimal values; blank disables the rule.",
+  "Within tolerance",
+  "Invalid numeric tolerance rule."
 ] as const
 export const simplified = [
   "文本对比",
@@ -1061,5 +1064,8 @@ export const simplified = [
   "报告格式",
   "导出报告",
   "全部条目类型",
-  "显示筛选不会改变比较或同步规则。"
+  "显示筛选不会改变比较或同步规则。",
+  "绝对数值容差使用普通十进制数，留空关闭规则。",
+  "容差范围内",
+  "数值容差规则无效。"
 ] as const

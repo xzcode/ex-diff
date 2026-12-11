@@ -82,3 +82,13 @@ describe('ignored columns and explicit row merge',()=>{
     expect(left.rows[1].map(c=>c?.value)).toEqual(['1','old','local'])
   })
 })
+
+it('keeps within-tolerance target values when merging a changed row, while copying missing rows',()=>{
+  const left=parseDelimited('id,n,name\n1,1.000,old',',')
+  const right=parseDelimited('id,n,name\n1,1.001,new\n2,9,added',',')
+  const r=compareTables(left,right,{header:true,columnMode:'header',rowMode:'key',keyColumn:'header:id',ignoreType:false,tolerances:[{column:'header:n',value:'0.001'}]})
+  let draft=mergeRow(detachTable(left),right,r.rows[0],r.columns,'left')
+  expect(draft.rows[1].map(c=>c?.value)).toEqual(['1','1.000','new'])
+  draft=mergeRow(draft,right,r.rows[1],r.columns,'left')
+  expect(draft.rows[2].map(c=>c?.value)).toEqual(['2','9','added'])
+})

@@ -1,4 +1,5 @@
 import { isLocale } from './i18n'
+import { validNumericTolerance } from './table-diff'
 import { validBatchItem } from './batch-manifest'
 import type { AssetRef, AssetSettings, BinaryDraft, TableDraft, DbProfile, DbSource, DbOptions, DbEngine, MergeDraft, GitSelection, RemoteSelection, SshProfile, CompareKind, CompareSession, Preferences, Side, TextDocument } from '../contracts'
 
@@ -43,7 +44,7 @@ function validDbOptions(v:unknown):v is DbOptions{
 export const defaultAssetSettings = (): AssetSettings => ({
   binaryOffset: 0, binaryPageSize: 512, imageMode: 'side', imageTolerance: 0, imageMix: 50,
   tableDelimiter: 'auto', tableEncoding: 'auto', tableHeader: true, tableColumnMode: 'position',
-  tableRowMode: 'position', tableKey: '', tableIgnoreType: false, tableExtraKeys: [], tableIgnoredColumns: [], leftSheet: '', rightSheet: '',
+  tableRowMode: 'position', tableKey: '', tableIgnoreType: false, tableExtraKeys: [], tableIgnoredColumns: [], tableTolerances: [], leftSheet: '', rightSheet: '',
 })
 function validAsset(value: unknown): value is AssetRef | null {
   if (value === null) return true
@@ -74,7 +75,7 @@ function validAssetSettings(value: unknown): boolean {
     ['auto',',','\t',';','|'].includes(p.tableDelimiter) && ['auto','utf-8','utf-16le','utf-16be','gb18030','shift_jis','windows-1252'].includes(p.tableEncoding) &&
     typeof p.tableHeader === 'boolean' && ['position','header'].includes(p.tableColumnMode) && ['position','key'].includes(p.tableRowMode) &&
     typeof p.tableKey === 'string' && typeof p.tableIgnoreType === 'boolean' &&
-    [p.tableExtraKeys,p.tableIgnoredColumns].every(v=>Array.isArray(v)&&v.every(k=>typeof k==='string'&&!!k)&&new Set(v).size===v.length) && typeof p.leftSheet === 'string' && typeof p.rightSheet === 'string'
+    [p.tableExtraKeys,p.tableIgnoredColumns].every(v=>Array.isArray(v)&&v.every(k=>typeof k==='string'&&!!k)&&new Set(v).size===v.length) && Array.isArray(p.tableTolerances) && p.tableTolerances.every(r=>!!r&&typeof r.column==='string'&&!!r.column&&validNumericTolerance(r.value)) && new Set(p.tableTolerances.map(r=>r.column)).size===p.tableTolerances.length && typeof p.leftSheet === 'string' && typeof p.rightSheet === 'string'
 }
 export const newDocument = (): TextDocument => ({ path: null, name: 'Untitled', content: '', encoding: 'UTF-8', bom: false, lineEnding: 'lf', fingerprint: null, byteLength: 0 })
 export const metadataSignature = (doc: TextDocument): string => JSON.stringify([doc.encoding.toLowerCase(), doc.bom, doc.lineEnding])

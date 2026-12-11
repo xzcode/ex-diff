@@ -528,5 +528,8 @@
   "Format laporan",
   "Eksport laporan",
   "Semua jenis entri",
-  "Penapis paparan tidak mengubah peraturan perbandingan atau penyegerakan."
+  "Penapis paparan tidak mengubah peraturan perbandingan atau penyegerakan.",
+  "Toleransi angka mutlak menggunakan perpuluhan biasa; kosongkan untuk menyahaktifkan peraturan.",
+  "Dalam toleransi",
+  "Peraturan toleransi angka tidak sah."
 ]

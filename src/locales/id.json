@@ -528,5 +528,8 @@
   "Format laporan",
   "Ekspor laporan",
   "Semua jenis entri",
-  "Filter tampilan tidak mengubah aturan perbandingan atau sinkronisasi."
+  "Filter tampilan tidak mengubah aturan perbandingan atau sinkronisasi.",
+  "Toleransi numerik absolut memakai desimal biasa; kosongkan untuk menonaktifkan aturan.",
+  "Dalam toleransi",
+  "Aturan toleransi numerik tidak valid."
 ]
