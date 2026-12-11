@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — M18 folder review
+
+- Combine directory status, entry type, relative-path and extension filters; reset the review without changing scan or sync rules.
+- Navigate first/previous/next/last differences across the full virtualized list; highlight selected entries.
+- Export full or filtered folder snapshots as JSON or readable standalone HTML, with explicit scope, counts, safe HTML escaping and native no-overwrite output.
+- Invalidate previous comparison results when a new scan begins or synchronization fails. Twelve-language controls and focused regression tests.
+
 ## Unreleased — M17 comparison refinements
 
 - Composite table keys, explicit non-key column value exclusions and separate ignored difference counts.

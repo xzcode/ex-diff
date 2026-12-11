@@ -114,6 +114,22 @@ try {
   assert.equal((await page.locator('.brand > span').first().innerText()).trim(), 'EX Diff')
   await screenshot('01-overview')
 
+  // Directory review controls exist in the browser; actual scanning/report saving remains native-only.
+  await page.locator('.sidebar').getByRole('button',{name:'Folder compare',exact:true}).click()
+  await activeView().locator('.folder-workspace').waitFor()
+  await activeView().getByRole('combobox',{name:'File type',exact:true}).selectOption('file')
+  await activeView().getByRole('textbox',{name:'Extensions',exact:true}).fill('.json, .csv')
+  await activeView().getByRole('button',{name:'Clear filters',exact:true}).click()
+  assert.equal(await activeView().getByRole('combobox',{name:'File type',exact:true}).inputValue(),'all')
+  assert.equal(await activeView().getByRole('textbox',{name:'Extensions',exact:true}).inputValue(),'')
+  assert.equal(await activeView().getByRole('button',{name:'Next difference',exact:true}).isDisabled(),true)
+  assert.equal(await activeView().getByRole('button',{name:'Compare folders',exact:true}).isDisabled(),true)
+  assert.equal(await activeView().getByRole('button',{name:'Export report',exact:true}).count(),0)
+  await screenshot('22-folder-review')
+  await page.locator('.comparison-tab.active').getByRole('button',{name:'Close tab',exact:true}).click()
+  await waitState(w=>w?.sessions.length===0,'folder preview closed')
+  checks.push('Folder review filters reset; native-only scan and report boundaries remain explicit.')
+
   // Real Monaco worker + merge/undo + persistence: no direct model mutation.
   await page.getByRole('button', { name: 'Open example', exact: true }).click()
   const mergeRight = page.getByRole('button', { name: 'To right', exact: true })

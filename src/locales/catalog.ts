@@ -516,7 +516,20 @@ export const english = [
   "Ignored cell differences",
   "Search cells, rows or keys",
   "Find and replace in focused pane",
-  "Find and replace"
+  "Find and replace",
+  "File type",
+  "Regular files",
+  "Symbolic links",
+  "Extensions",
+  "Clear filters",
+  "Showing {0} of {1} entries",
+  "Report scope",
+  "Filtered results",
+  "All results",
+  "Report format",
+  "Export report",
+  "All entry types",
+  "Display filters do not change comparison or synchronization rules."
 ] as const
 export const simplified = [
   "文本对比",
@@ -1035,5 +1048,18 @@ export const simplified = [
   "已忽略单元格差异",
   "搜索单元格、行号或键",
   "在当前编辑区查找替换",
-  "查找替换"
+  "查找替换",
+  "文件类型",
+  "普通文件",
+  "符号链接",
+  "扩展名",
+  "清除筛选",
+  "显示 {0} / {1} 项",
+  "报告范围",
+  "筛选结果",
+  "全部结果",
+  "报告格式",
+  "导出报告",
+  "全部条目类型",
+  "显示筛选不会改变比较或同步规则。"
 ] as const

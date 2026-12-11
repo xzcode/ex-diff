@@ -515,5 +515,18 @@
   "Diferencias de celdas ignoradas",
   "Buscar celdas, filas o claves",
   "Buscar y reemplazar en el panel activo",
-  "Buscar y reemplazar"
+  "Buscar y reemplazar",
+  "Tipo de archivo",
+  "Archivos normales",
+  "Enlaces simbólicos",
+  "Extensiones",
+  "Borrar filtros",
+  "Mostrando {0} de {1} entradas",
+  "Alcance del informe",
+  "Resultados filtrados",
+  "Todos los resultados",
+  "Formato del informe",
+  "Exportar informe",
+  "Todos los tipos",
+  "Los filtros de visualización no cambian las reglas de comparación o sincronización."
 ]
