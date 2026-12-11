@@ -531,5 +531,7 @@
   "Los filtros de visualización no cambian las reglas de comparación o sincronización.",
   "La tolerancia numérica absoluta usa decimales; dejar vacío desactiva la regla.",
   "Dentro de la tolerancia",
-  "Regla de tolerancia numérica no válida."
+  "Regla de tolerancia numérica no válida.",
+  "Ignorar comentarios JSONC",
+  "Solo JSON con comentarios; se conservan las cadenas entre comillas. Se rechazan JSON no válido y comas finales. Las demás reglas de espacios siguen aplicándose."
 ]

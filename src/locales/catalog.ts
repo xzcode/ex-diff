@@ -532,7 +532,9 @@ export const english = [
   "Display filters do not change comparison or synchronization rules.",
   "Absolute numeric tolerance uses plain decimal values; blank disables the rule.",
   "Within tolerance",
-  "Invalid numeric tolerance rule."
+  "Invalid numeric tolerance rule.",
+  "Ignore JSONC comments",
+  "JSON plus comments only; quoted strings are preserved. Invalid JSON or trailing commas are rejected. Other whitespace rules still apply."
 ] as const
 export const simplified = [
   "文本对比",
@@ -1067,5 +1069,7 @@ export const simplified = [
   "显示筛选不会改变比较或同步规则。",
   "绝对数值容差使用普通十进制数，留空关闭规则。",
   "容差范围内",
-  "数值容差规则无效。"
+  "数值容差规则无效。",
+  "忽略 JSONC 注释",
+  "仅支持 JSON 加注释；保留带引号的字符串。无效 JSON 或尾随逗号会报错。其他空白规则仍然生效。"
 ] as const
