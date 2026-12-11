@@ -140,7 +140,8 @@ try {
   assert.match(await activeView().locator('.hunk-counter').innerText(),/^1\s*\//)
   assert.equal(await activeView().locator('.file-header.focused').count(),1)
   await activeView().getByRole('button',{name:'Find and replace',exact:true}).click()
-  await activeView().locator('.find-widget.visible .replace-input').waitFor()
+  // Monaco 0.55 renders a normal input with the Replace placeholder, not a .replace-input class.
+  await activeView().locator('.find-widget').getByPlaceholder('Replace',{exact:true}).filter({visible:true}).waitFor()
   await page.keyboard.press('Escape')
   await screenshot('02-text-comparison')
   checks.push('Monaco renders; hunk merge changes only target; switching tabs retains undo and restores exact text.')
