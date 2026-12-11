@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — M17 comparison refinements
+
+- Composite table keys, explicit non-key column value exclusions and separate ignored difference counts.
+- Search raw table cell contents, rows and keys; preserve ignored target values when merging existing rows.
+- First/last difference navigation, redo, focused pane styling and Find and Replace in text compare.
+- Persist optional table rules with backward-compatible workspace validation and twelve-language labels.
+
 ## 0.1.1-preview.2
 
 - Rename the public product to EX Diff and update the canonical repository to `xzcode/ex-diff`.
