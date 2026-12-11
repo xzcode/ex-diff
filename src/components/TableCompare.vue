@@ -3,7 +3,7 @@ import {computed,onBeforeUnmount,ref,shallowRef,watch} from 'vue'
 import {ChevronLeft,ChevronRight,Search,Table2} from 'lucide-vue-next'
 import type {AssetSettings,Language,Side,TableDraft,TableCell,TableSheet} from '../contracts'
 import {type AssetReader,readAssetBlob,workbookNames,workbookSheet} from '../lib/asset-io'
-import {decodeDelimited,parseDelimited,alignColumns,compareTables,getCell,compareCells,colLabel,tableWidth,type ColumnPair,type RowPair} from '../lib/table-diff'
+import {decodeDelimited,parseDelimited,alignColumns,compareTables,getCell,compareCells,colLabel,tableWidth,rowMatchesQuery,type ColumnPair,type RowPair} from '../lib/table-diff'
 import {translate} from '../lib/i18n'
 import {detachTable,editCell,appendRow,removeRow,mergeRow,serializeTable,formulaLike} from '../lib/asset-edit'
 import {isDesktop,chooseSavePath,confirmAction,writeText,downloadText,activeSyncJobs} from '../lib/bridge'
@@ -104,6 +104,17 @@ watch(()=>!!draft.value,exists=>{if(!exists){history.value=[];future.value=[];ed
 const leftSheets=ref<string[]>([]),rightSheets=ref<string[]>([]),effectiveLeft=ref(''),effectiveRight=ref('')
 const error=ref(''),loading=ref(false),search=ref(''),changedOnly=ref(true),rowPage=ref(0),colPage=ref(0)
 const selected=ref<{row:RowPair;column:ColumnPair}>()
+const rulesOpen=ref(false)
+const extraKeys=computed(()=>props.settings.tableExtraKeys??[])
+const ignoredColumns=computed(()=>props.settings.tableIgnoredColumns??[])
+const activeKeys=computed(()=>props.settings.tableRowMode==='key'?[props.settings.tableKey,...extraKeys.value]:[])
+function toggleColumn(id:string,kind:'key'|'ignore',checked:boolean){
+  const current=kind==='key'?extraKeys.value:ignoredColumns.value
+  const next=checked?[...new Set([...current,id])]:current.filter(k=>k!==id)
+  emit('update-settings',kind==='key'?{tableExtraKeys:next,tableIgnoredColumns:ignoredColumns.value.filter(k=>!next.includes(k))}:{tableIgnoredColumns:next})
+}
+function choosePrimaryKey(id:string){emit('update-settings',{tableKey:id,tableExtraKeys:extraKeys.value.filter(k=>k!==id),tableIgnoredColumns:ignoredColumns.value.filter(k=>k!==id)})}
+function resetColumnRules(){emit('update-settings',{tableExtraKeys:[],tableIgnoredColumns:[]})}
 const ROWS=60,COLS=10
 const previewRows=computed(()=>draft.value?.sheet.rows.slice(rowPage.value*ROWS,(rowPage.value+1)*ROWS)||[])
 const previewWidth=computed(()=>draft.value?tableWidth(draft.value.sheet):0)
@@ -149,20 +160,20 @@ const aligned=computed(()=>{
 })
 const computedResult=computed(()=>{
   if(!a.value||!b.value||loading.value)return {result:undefined,error:''}
-  try{return {result:compareTables(a.value,b.value,{header:props.settings.tableHeader,columnMode:props.settings.tableColumnMode,rowMode:props.settings.tableRowMode,keyColumn:props.settings.tableKey,ignoreType:props.settings.tableIgnoreType}),error:''}}catch(e){return {result:undefined,error:String(e)}}
+  try{return {result:compareTables(a.value,b.value,{header:props.settings.tableHeader,columnMode:props.settings.tableColumnMode,rowMode:props.settings.tableRowMode,keyColumn:props.settings.tableKey,ignoreType:props.settings.tableIgnoreType,extraKeyColumns:extraKeys.value,ignoredColumns:ignoredColumns.value}),error:''}}catch(e){return {result:undefined,error:String(e)}}
 })
 const result=computed(()=>computedResult.value.result)
 const keyChoices=computed(()=>aligned.value.columns.filter(c=>c.left!==null&&c.right!==null))
 const filtered=computed(()=>{
-  const q=search.value.toLocaleLowerCase()
-  return (result.value?.rows||[]).filter(row=>(!changedOnly.value||row.status!=='same')&&(!q||row.key.toLocaleLowerCase().includes(q)||String((row.left??-1)+1)===q||String((row.right??-1)+1)===q))
+  const q=search.value
+  return (result.value?.rows||[]).filter(row=>(!changedOnly.value||row.status!=='same')&&(!q||(a.value&&b.value&&result.value&&rowMatchesQuery(a.value,b.value,row,result.value.columns,q))))
 })
 const pages=computed(()=>Math.max(1,Math.ceil(filtered.value.length/ROWS))),columnPages=computed(()=>Math.max(1,Math.ceil((result.value?.columns.length||0)/COLS)))
 const shownRows=computed(()=>filtered.value.slice(rowPage.value*ROWS,(rowPage.value+1)*ROWS)),shownColumns=computed(()=>(result.value?.columns||[]).slice(colPage.value*COLS,(colPage.value+1)*COLS))
 watch([result,changedOnly,search],()=>{rowPage.value=0;selected.value=undefined});watch(result,()=>{colPage.value=0})
 const leftCell=(row:RowPair,col:ColumnPair)=>a.value?getCell(a.value,row.left,col.left):null
 const rightCell=(row:RowPair,col:ColumnPair)=>b.value?getCell(b.value,row.right,col.right):null
-const status=(row:RowPair,col:ColumnPair)=>compareCells(leftCell(row,col),rightCell(row,col),props.settings.tableIgnoreType)
+const status=(row:RowPair,col:ColumnPair)=>{const raw=compareCells(leftCell(row,col),rightCell(row,col),props.settings.tableIgnoreType);return col.ignored&&row.left!==null&&row.right!==null&&raw!=='same'?'ignored':raw}
 const statusText=(status:string)=>t(({same:'Identical',changed:'Changed',leftOnly:'Left only',rightOnly:'Right only'} as Record<string,string>)[status]||status)
 const columnTitle=(col:ColumnPair)=>col.leftName===col.rightName?col.leftName:((col.leftName||'—')+' ↔ '+(col.rightName||'—'))
 const display=(cell:TableCell|null)=>cell===null?'—':cell.value===''?'""':cell.value
@@ -173,7 +184,7 @@ function set<K extends keyof AssetSettings>(key:K,value:AssetSettings[K]){emit('
     <div class="panel-toolbar asset-tools">
       <label>{{ t('Delimiter') }} <select :disabled="!!draft||editing" :aria-label="t('Delimiter')" :value="settings.tableDelimiter" @change="set('tableDelimiter',($event.target as HTMLSelectElement).value as AssetSettings['tableDelimiter'])"><option value="auto">{{ t('Auto') }}</option><option value=",">,</option><option :value="'\t'">TAB</option><option value=";">;</option><option value="|">|</option></select></label>
       <label>{{ t('Open encoding') }} <select :disabled="!!draft||editing" :value="settings.tableEncoding" @change="set('tableEncoding',($event.target as HTMLSelectElement).value)"><option value="auto">{{ t('Auto') }}</option><option v-for="enc in ['utf-8','utf-16le','utf-16be','gb18030','shift_jis','windows-1252']" :key="enc" :value="enc">{{ enc.toUpperCase() }}</option></select></label>
-      <label><input type="checkbox" :checked="settings.tableHeader" @change="emit('update-settings',{tableHeader:($event.target as HTMLInputElement).checked,tableColumnMode:'position',tableRowMode:'position',tableKey:''})"/>{{ t('First row is header') }}</label>
+      <label><input type="checkbox" :checked="settings.tableHeader" @change="emit('update-settings',{tableHeader:($event.target as HTMLInputElement).checked,tableColumnMode:'position',tableRowMode:'position',tableKey:'',tableExtraKeys:[],tableIgnoredColumns:[]})"/>{{ t('First row is header') }}</label>
       <label><input type="checkbox" :checked="settings.tableIgnoreType" @change="set('tableIgnoreType',($event.target as HTMLInputElement).checked)"/>{{ t('Compare values as text') }}</label>
     </div>
     <div v-if="leftSheets.length||rightSheets.length" class="panel-toolbar asset-tools sheet-selector">
@@ -181,10 +192,21 @@ function set<K extends keyof AssetSettings>(key:K,value:AssetSettings[K]){emit('
       <label v-if="rightSheets.length">{{ t('RIGHT') }} · {{ t('Worksheet') }} <select :disabled="!!draft||editing" :value="effectiveRight" @change="set('rightSheet',($event.target as HTMLSelectElement).value)"><option v-for="s in rightSheets" :key="s" :value="s">{{ s }}</option></select></label>
     </div>
     <div class="panel-toolbar asset-tools">
-      <label>{{ t('Align columns') }} <select :aria-label="t('Align columns')" :value="settings.tableColumnMode" @change="emit('update-settings',{tableColumnMode:($event.target as HTMLSelectElement).value as AssetSettings['tableColumnMode'],tableKey:''})"><option value="position">{{ t('By position') }}</option><option value="header" :disabled="!settings.tableHeader">{{ t('By header') }}</option></select></label>
-      <label>{{ t('Match rows') }} <select :aria-label="t('Match rows')" :value="settings.tableRowMode" @change="set('tableRowMode',($event.target as HTMLSelectElement).value as AssetSettings['tableRowMode'])"><option value="position">{{ t('By position') }}</option><option value="key">{{ t('By key') }}</option></select></label>
-      <label v-if="settings.tableRowMode==='key'">{{ t('Key column') }} <select :aria-label="t('Key column')" :value="settings.tableKey" @change="set('tableKey',($event.target as HTMLSelectElement).value)"><option value="">{{ t('Choose key column') }}</option><option v-for="c in keyChoices" :key="c.id" :value="c.id">{{ columnTitle(c)||(c.left!==null?colLabel(c.left):'—') }}</option></select></label>
-      <label><input v-model="changedOnly" type="checkbox"/>{{ t('All differences') }}</label><label class="table-row-search"><Search :size="14"/><input v-model="search" :placeholder="t('Search row or key')"/></label>
+      <label>{{ t('Align columns') }} <select :aria-label="t('Align columns')" :value="settings.tableColumnMode" @change="emit('update-settings',{tableColumnMode:($event.target as HTMLSelectElement).value as AssetSettings['tableColumnMode'],tableKey:'',tableExtraKeys:[],tableIgnoredColumns:[]})"><option value="position">{{ t('By position') }}</option><option value="header" :disabled="!settings.tableHeader">{{ t('By header') }}</option></select></label>
+      <label>{{ t('Match rows') }} <select :aria-label="t('Match rows')" :value="settings.tableRowMode" @change="emit('update-settings',{tableRowMode:($event.target as HTMLSelectElement).value as AssetSettings['tableRowMode'],tableExtraKeys:[],tableIgnoredColumns:[]})"><option value="position">{{ t('By position') }}</option><option value="key">{{ t('By key') }}</option></select></label>
+      <label v-if="settings.tableRowMode==='key'">{{ t('Key column') }} <select :aria-label="t('Key column')" :value="settings.tableKey" @change="choosePrimaryKey(($event.target as HTMLSelectElement).value)"><option value="">{{ t('Choose key column') }}</option><option v-for="c in keyChoices" :key="c.id" :value="c.id">{{ columnTitle(c)||(c.left!==null?colLabel(c.left):'—') }}</option></select></label>
+      <button class="btn" :aria-expanded="rulesOpen" @click="rulesOpen=!rulesOpen">{{ t('Column rules') }} ({{ extraKeys.length+ignoredColumns.length }})</button><label><input v-model="changedOnly" type="checkbox"/>{{ t('All differences') }}</label><label class="table-row-search"><Search :size="14"/><input v-model="search" :aria-label="t('Search cells, rows or keys')" :placeholder="t('Search cells, rows or keys')"/></label>
+    </div>
+    <div v-if="rulesOpen" class="table-column-rules">
+      <div class="column-rule-head"><strong>{{ t('Column rules') }}</strong><button class="btn" @click="resetColumnRules">{{ t('Reset column rules') }}</button></div>
+      <p>{{ t('Use additional key columns to identify rows. Ignored columns still show original values; existing ignored values are preserved during row merge.') }}</p>
+      <div class="column-rule-list">
+        <div v-for="c in keyChoices" :key="c.id" class="column-rule-row">
+          <strong :title="columnTitle(c)">{{ columnTitle(c)||c.id }}</strong>
+          <label v-if="settings.tableRowMode==='key'"><input type="checkbox" :checked="activeKeys.includes(c.id)" :disabled="c.id===settings.tableKey||!settings.tableKey" :aria-label="t('Additional key')+' · '+columnTitle(c)" @change="toggleColumn(c.id,'key',($event.target as HTMLInputElement).checked)"/>{{ t('Additional key') }}</label>
+          <label><input type="checkbox" :checked="ignoredColumns.includes(c.id)" :disabled="activeKeys.includes(c.id)" :aria-label="t('Ignore column values')+' · '+columnTitle(c)" @change="toggleColumn(c.id,'ignore',($event.target as HTMLInputElement).checked)"/>{{ t('Ignore column values') }}</label>
+        </div>
+      </div>
     </div>
     <div class="notice">{{ t('Compares cell values, not workbook formatting or formulas. Duplicate or empty keys are rejected.') }}</div>
     <div class="panel-toolbar asset-tools table-draft-tools">
@@ -224,9 +246,9 @@ function set<K extends keyof AssetSettings>(key:K,value:AssetSettings[K]){emit('
       <footer class="asset-status table-pager"><span>{{ t('Rows') }}</span><button class="btn-icon" :disabled="rowPage===0" :title="t('Previous page')" @click="rowPage--"><ChevronLeft :size="16"/></button><span>{{ rowPage+1 }} / {{ previewPages }}</span><button class="btn-icon" :disabled="rowPage+1>=previewPages" :title="t('Next page')" @click="rowPage++"><ChevronRight :size="16"/></button><span>{{ t('Columns') }}</span><button class="btn-icon" :disabled="colPage===0" :title="t('Previous page')" @click="colPage--"><ChevronLeft :size="16"/></button><span>{{ colPage+1 }} / {{ previewColumnPages }}</span><button class="btn-icon" :disabled="colPage+1>=previewColumnPages" :title="t('Next page')" @click="colPage++"><ChevronRight :size="16"/></button></footer>
     </div><div v-else-if="!a||!b" class="asset-empty"><Table2 :size="30"/>{{ t('Open two files to compare.') }}</div>
     <div v-else-if="result" class="table-result">
-      <div class="table-summary"><span>{{ t('LEFT') }}: {{ a.rows.length }} × {{ tableWidth(a) }}</span><span>{{ t('RIGHT') }}: {{ b.rows.length }} × {{ tableWidth(b) }}</span><strong>{{ t('Cell differences') }}: {{ result.changed+result.leftOnly+result.rightOnly }}</strong><span>{{ t('Column differences') }}: {{ result.columnDifferences }}</span><span>{{ t('Row differences') }}: {{ result.changedRows+result.leftRows+result.rightRows }}</span></div>
+      <div class="table-summary"><span>{{ t('LEFT') }}: {{ a.rows.length }} × {{ tableWidth(a) }}</span><span>{{ t('RIGHT') }}: {{ b.rows.length }} × {{ tableWidth(b) }}</span><strong>{{ t('Cell differences') }}: {{ result.changed+result.leftOnly+result.rightOnly }}</strong><span>{{ t('Column differences') }}: {{ result.columnDifferences }}</span><span v-if="ignoredColumns.length" class="muted">{{ t('Ignored cell differences') }}: {{ result.ignoredCells }}</span><span>{{ t('Row differences') }}: {{ result.changedRows+result.leftRows+result.rightRows }}</span></div>
       <div class="sheet-scroll selectable">
-        <table class="sheet-grid"><thead><tr><th class="row-ids">{{ t('Match rows') }}</th><th v-for="c in shownColumns" :key="c.id" :class="{columnChanged:c.different}" :title="columnTitle(c)">{{ columnTitle(c)||'—' }}<small>{{ c.left!==null?colLabel(c.left):'—' }} ↔ {{ c.right!==null?colLabel(c.right):'—' }}</small></th></tr></thead>
+        <table class="sheet-grid"><thead><tr><th class="row-ids">{{ t('Match rows') }}</th><th v-for="c in shownColumns" :key="c.id" :class="{columnChanged:c.different,columnIgnored:c.ignored}" :title="columnTitle(c)">{{ columnTitle(c)||'—' }}<small v-if="c.ignored">{{ t('Ignore column values') }}</small><small>{{ c.left!==null?colLabel(c.left):'—' }} ↔ {{ c.right!==null?colLabel(c.right):'—' }}</small></th></tr></thead>
           <tbody><tr v-for="row in shownRows" :key="row.id" :class="'row-'+row.status"><th class="row-ids" :title="row.key"><strong>{{ row.key }}</strong><small>{{ row.left!==null?row.left+1:'—' }} ↔ {{ row.right!==null?row.right+1:'—' }}</small><small>{{ statusText(row.status) }}</small></th><td v-for="c in shownColumns" :key="c.id" :class="'cell-'+status(row,c)" tabindex="0" :title="display(leftCell(row,c))+' ↔ '+display(rightCell(row,c))" @click="selectCell(row,c)" @keydown.enter="selectCell(row,c)"><div class="cell-pair"><span><i>L</i>{{ display(leftCell(row,c)) }}</span><span><i>R</i>{{ display(rightCell(row,c)) }}</span></div></td></tr></tbody>
         </table>
         <div v-if="!shownRows.length" class="asset-empty table-empty">{{ filtered.length===0&&(result.changed+result.leftOnly+result.rightOnly+result.columnDifferences+result.changedRows+result.leftRows+result.rightRows===0)?t('Equal under current rules'):t('No changes match this filter.') }}</div>
@@ -244,4 +266,14 @@ function set<K extends keyof AssetSettings>(key:K,value:AssetSettings[K]){emit('
 .table-result{flex:1;min-height:0;display:flex;flex-direction:column}.table-summary{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:9px 12px;background:var(--panel-alt);border-bottom:1px solid var(--border);font-size:11px}.table-summary strong{color:var(--accent)}
 .sheet-scroll{flex:1;overflow:auto;min-height:0;position:relative}.sheet-grid{border-collapse:separate;border-spacing:0;min-width:100%;table-layout:fixed;width:max-content;font-size:12px}.sheet-grid th,.sheet-grid td{border-bottom:1px solid var(--border);border-right:1px solid var(--border);padding:7px 9px;text-align:left;min-width:140px;max-width:250px;overflow:hidden;vertical-align:top}.sheet-grid thead th{position:sticky;top:0;z-index:1;background:var(--panel-alt);white-space:nowrap;text-overflow:ellipsis;font-weight:600}.sheet-grid th small{display:block;color:var(--muted);font-size:10px;margin-top:4px;font-weight:400}.sheet-grid .row-ids{min-width:100px;max-width:180px;position:sticky;left:0;background:var(--panel-alt);overflow:hidden;text-overflow:ellipsis}.sheet-grid thead .row-ids{z-index:2}.sheet-grid .row-ids strong{font-family:var(--mono);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sheet-grid td{background:var(--panel)}.sheet-grid tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-alt) 22%,var(--panel))}.sheet-grid .cell-changed,.sheet-grid .columnChanged{background:color-mix(in srgb,var(--amber) 15%,var(--panel))!important}.sheet-grid .cell-leftOnly{background:color-mix(in srgb,var(--red) 14%,var(--panel))!important}.sheet-grid .cell-rightOnly{background:color-mix(in srgb,var(--green) 15%,var(--panel))!important}.cell-pair{display:flex;flex-direction:column;gap:5px}.cell-pair span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:1.5}.cell-pair i{font:10px var(--mono);color:var(--muted);display:inline-block;margin-right:7px}.cell-pair span:first-child{border-bottom:1px solid color-mix(in srgb,var(--border) 55%,transparent);padding-bottom:4px}.table-empty{padding:32px}.table-pager{justify-content:center!important;gap:10px}.table-pager .btn-icon{height:25px;width:25px}.cell-detail{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:start;padding:10px 12px;border-top:1px solid var(--border);background:var(--panel-alt);min-height:80px;max-height:150px;overflow:auto}.cell-detail>div{min-width:0}.cell-detail strong{font-size:11px;color:var(--muted)}.cell-detail pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px var(--mono);margin:6px 0 0}
 .table-edit-fields input[type=number]{width:65px}.table-edit-fields textarea{flex:1;min-width:110px;max-height:76px;background:var(--panel);color:var(--text);border:1px solid var(--border);font:12px var(--mono);padding:5px;resize:vertical}.table-draft-tools,.table-edit-fields{flex-wrap:wrap}
+.table-column-rules{flex-shrink:0;padding:9px 12px;border-bottom:1px solid var(--border);background:var(--panel);font-size:12px;max-height:36%;overflow:auto}
+.column-rule-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.table-column-rules p{color:var(--muted);margin:6px 0 8px;line-height:1.45}
+.column-rule-list{display:grid;gap:3px}
+.column-rule-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:6px 8px;background:var(--panel-alt);border-radius:4px}
+.column-rule-row strong{flex:1 1 100px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.column-rule-row label{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.sheet-grid .cell-ignored{background:color-mix(in srgb,var(--muted) 9%,var(--panel))!important;color:var(--muted)}
+.sheet-grid .columnIgnored{color:var(--muted)}
+.table-row-search input{width:205px;max-width:100%}
 </style>

@@ -53,7 +53,8 @@ export function mergeRow(sheet:TableSheet,source:TableSheet,row:RowPair,columns:
   const other=side==='left'?'right':'left'
   const dest=row[side],src=row[other]
   if(src===null)throw Error('The opposite row is absent.')
-  const mapped=columns.filter(c=>c[side]!==null&&c[other]!==null)
+  // Existing ignored values are preserved; appending a new row copies all mapped columns.
+  const mapped=columns.filter(c=>c[side]!==null&&c[other]!==null&&(dest===null||!c.ignored))
   if(!mapped.length)throw Error('No matching columns.')
   if(dest===null&&columns.some(c=>c[side]!==null&&c[other]===null))throw Error('The new row has unmapped target columns.')
   const next=dest===null?appendRow(sheet):sheet

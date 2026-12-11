@@ -2,9 +2,9 @@ import type {TableCell,TableSheet} from '../contracts'
 export type ColumnMode='position'|'header'
 export type RowMode='position'|'key'
 export type CellStatus='same'|'changed'|'leftOnly'|'rightOnly'
-export interface ColumnPair{id:string;left:number|null;right:number|null;leftName:string;rightName:string;different:boolean}
+export interface ColumnPair{id:string;left:number|null;right:number|null;leftName:string;rightName:string;different:boolean;ignored?:boolean}
 export interface RowPair{left:number|null;right:number|null;key:string;id:string;status:CellStatus;changed:number;leftOnly:number;rightOnly:number}
-export interface TableResult{columns:ColumnPair[];rows:RowPair[];changed:number;leftOnly:number;rightOnly:number;changedRows:number;leftRows:number;rightRows:number;columnDifferences:number}
+export interface TableResult{columns:ColumnPair[];rows:RowPair[];changed:number;leftOnly:number;rightOnly:number;changedRows:number;leftRows:number;rightRows:number;columnDifferences:number;ignoredCells:number}
 
 export function parseDelimited(text:string,delimiter:string):TableSheet{
   if(![',','\t',';','|'].includes(delimiter))throw new Error('Unsupported delimiter.')
@@ -72,39 +72,63 @@ export function alignColumns(left:TableSheet,right:TableSheet,header:boolean,mod
   const l=map(left,a),r=map(right,b)
   return [...new Set([...l.keys(),...r.keys()])].map(name=>make('header:'+name,l.get(name)??null,r.get(name)??null))
 }
-export function compareTables(left:TableSheet,right:TableSheet,options:{header:boolean;columnMode:ColumnMode;rowMode:RowMode;keyColumn:string;ignoreType:boolean}):TableResult{
-  const columns=alignColumns(left,right,options.header,options.columnMode)
+export interface TableCompareOptions {
+  header:boolean; columnMode:ColumnMode; rowMode:RowMode; keyColumn:string; ignoreType:boolean
+  extraKeyColumns?:readonly string[]; ignoredColumns?:readonly string[]
+}
+export function compareTables(left:TableSheet,right:TableSheet,options:TableCompareOptions):TableResult{
+  const aligned=alignColumns(left,right,options.header,options.columnMode)
+  const keys=options.rowMode==='key'?[options.keyColumn,...(options.extraKeyColumns??[])]:[]
+  const ignored=new Set(options.ignoredColumns??[])
+  if(keys.some(key=>ignored.has(key)))throw new Error('Key columns cannot be ignored.')
+  for(const id of ignored){
+    const col=aligned.find(c=>c.id===id)
+    if(!col||col.left===null||col.right===null)throw new Error('Ignored columns must exist on both sides. Clear or update comparison rules.')
+  }
+  const columns=aligned.map(c=>ignored.has(c.id)?{...c,ignored:true}:c)
   const indices=(sheet:TableSheet)=>Array.from({length:Math.max(0,sheet.rows.length-(options.header?1:0))},(_,i)=>sheet.rowStart+i+(options.header?1:0))
   const a=indices(left),b=indices(right)
   let pairs:{left:number|null;right:number|null;key:string;id:string}[]
   if(options.rowMode==='key'){
-    const col=columns.find(c=>c.id===options.keyColumn)
-    if(!col||col.left===null||col.right===null)throw new Error('Choose a key column present on both sides.')
-    const build=(sheet:TableSheet,rows:number[],column:number)=>{
+    if(new Set(keys).size!==keys.length)throw new Error('Key columns must be unique.')
+    const keyColumns=keys.map(id=>columns.find(c=>c.id===id))
+    if(keyColumns.some(c=>!c||c.left===null||c.right===null))throw new Error('Choose a key column present on both sides.')
+    const build=(sheet:TableSheet,rows:number[],side:'left'|'right')=>{
       const map=new Map<string,{row:number;display:string}>()
       for(const row of rows){
-        const cell=getCell(sheet,row,column)
-        if(!cell||!cell.value.trim())throw new Error('Key matching requires nonempty keys. Row '+(row+1)+'.')
-        const key=JSON.stringify([options.ignoreType?'':cell.kind,cell.value])
-        if(map.has(key))throw new Error('Duplicate key: '+cell.value)
-        map.set(key,{row,display:cell.value})
+        const parts=keyColumns.map(col=>{
+          const cell=getCell(sheet,row,col![side])
+          if(!cell||!cell.value.trim())throw new Error('Key matching requires nonempty keys. Row '+(row+1)+'.')
+          return [options.ignoreType?'':cell.kind,cell.value]
+        })
+        // Structured tuples avoid collisions from delimiters in arbitrary cell text.
+        const key=JSON.stringify(parts.length===1?parts[0]:parts)
+        const display=parts.map(part=>part[1]).join(' · ')
+        if(map.has(key))throw new Error('Duplicate key: '+display)
+        map.set(key,{row,display})
       }
       return map
     }
-    const l=build(left,a,col.left),r=build(right,b,col.right)
+    const l=build(left,a,'left'),r=build(right,b,'right')
     pairs=[...new Set([...l.keys(),...r.keys()])].map(id=>({id,left:l.get(id)?.row??null,right:r.get(id)?.row??null,key:l.get(id)?.display??r.get(id)!.display}))
   }else{
     const l=new Set(a),r=new Set(b)
     pairs=[...new Set([...a,...b])].sort((x,y)=>x-y).map(i=>({id:'row:'+i,left:l.has(i)?i:null,right:r.has(i)?i:null,key:String(i+1)}))
   }
-  const result:TableResult={columns,rows:[],changed:0,leftOnly:0,rightOnly:0,changedRows:0,leftRows:0,rightRows:0,columnDifferences:columns.filter(c=>c.different).length}
+  const result:TableResult={columns,rows:[],changed:0,leftOnly:0,rightOnly:0,changedRows:0,leftRows:0,rightRows:0,columnDifferences:columns.filter(c=>c.different).length,ignoredCells:0}
   for(const pair of pairs){
     const row:RowPair={...pair,status:'same',changed:0,leftOnly:0,rightOnly:0}
-    for(const column of columns){const status=compareCells(getCell(left,pair.left,column.left),getCell(right,pair.right,column.right),options.ignoreType);if(status!=='same'){row[status]++;result[status]++}}
+    for(const column of columns){const status=compareCells(getCell(left,pair.left,column.left),getCell(right,pair.right,column.right),options.ignoreType);if(status!=='same'){if(column.ignored&&pair.left!==null&&pair.right!==null){result.ignoredCells++;continue}row[status]++;result[status]++}}
     if(pair.left===null){row.status='rightOnly';result.rightRows++}
     else if(pair.right===null){row.status='leftOnly';result.leftRows++}
     else if(row.changed||row.leftOnly||row.rightOnly){row.status='changed';result.changedRows++}
     result.rows.push(row)
   }
   return result
+}
+
+// Search the raw values on either side, including columns ignored for equality.
+export function rowMatchesQuery(left:TableSheet,right:TableSheet,row:RowPair,columns:readonly ColumnPair[],query:string):boolean{
+  const q=query.toLocaleLowerCase()
+  return !q||row.key.toLocaleLowerCase().includes(q)||String((row.left??-1)+1)===q||String((row.right??-1)+1)===q||columns.some(col=>[getCell(left,row.left,col.left),getCell(right,row.right,col.right)].some(cell=>cell?.value.toLocaleLowerCase().includes(q)))
 }

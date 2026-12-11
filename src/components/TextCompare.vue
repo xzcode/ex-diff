@@ -2,7 +2,7 @@
 import { translate } from '../lib/i18n'
 import type { Language } from '../contracts'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Columns2, Copy, FileCode2, FolderOpen, ListFilter, Rows3, Save, Search, Settings2, Undo2, WrapText } from 'lucide-vue-next'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Columns2, Copy, FileCode2, FolderOpen, ListFilter, Replace, Rows3, Save, Search, Settings2, Undo2, WrapText } from 'lucide-vue-next'
 import type { CompareSession, Preferences, Side, TextDiffResult, TextDocument, TextOptions } from '../contracts'
 import { compareText, isDesktop } from '../lib/bridge'
 import { isSideDirty } from '../lib/workspace'
@@ -164,6 +164,9 @@ function undo() {
 function find() {
   void contentEditor(activeSide.value)?.getAction('actions.find')?.run()
 }
+function replaceText() {
+  void contentEditor(activeSide.value)?.getAction('editor.action.startFindReplaceAction')?.run()
+}
 
 function syncLocalizedActions() {
   localizedActions.forEach(action => action.dispose())
@@ -278,6 +281,7 @@ onBeforeUnmount(() => {
       <div class="toolbar-spacer" />
       <select v-model="syntax" class="syntax-select" :aria-label="t('Syntax language')"><option v-for="[value, label] in codeLanguages" :key="value" :value="value">{{ value === 'auto' ? t('Auto language') : value === 'plaintext' ? t('Text') : label }}</option></select>
       <button class="btn-icon" :title="t('Find in focused pane')" :aria-label="t('Find')" @click="find"><Search :size="16" /></button>
+      <button class="btn-icon" :title="t('Find and replace in focused pane')" :aria-label="t('Find and replace')" @click="replaceText"><Replace :size="16" /></button>
       <button class="btn-icon" :class="{ active: wrap }" :title="t('Word wrap')" :aria-label="t('Word wrap')" :aria-pressed="wrap" @click="wrap = !wrap"><WrapText :size="16" /></button>
       <button class="btn-icon" :class="{ active: collapsed }" :title="t('Collapse unchanged regions')" :aria-label="t('Collapse unchanged regions')" :aria-pressed="collapsed" @click="collapsed = !collapsed"><ListFilter :size="16" /></button>
       <button class="btn-icon" :title="split ? t('Switch to inline view') : t('Switch to side-by-side view')" :aria-label="t('Toggle comparison layout')" @click="split = !split"><Columns2 v-if="split" :size="16" /><Rows3 v-else :size="16" /></button>
