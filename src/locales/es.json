@@ -528,5 +528,8 @@
   "Formato del informe",
   "Exportar informe",
   "Todos los tipos",
-  "Los filtros de visualización no cambian las reglas de comparación o sincronización."
+  "Los filtros de visualización no cambian las reglas de comparación o sincronización.",
+  "La tolerancia numérica absoluta usa decimales; dejar vacío desactiva la regla.",
+  "Dentro de la tolerancia",
+  "Regla de tolerancia numérica no válida."
 ]

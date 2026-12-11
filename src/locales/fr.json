@@ -528,5 +528,8 @@
   "Format du rapport",
   "Exporter le rapport",
   "Tous les types",
-  "Les filtres d’affichage ne modifient pas les règles de comparaison ou de synchronisation."
+  "Les filtres d’affichage ne modifient pas les règles de comparaison ou de synchronisation.",
+  "La tolérance numérique absolue utilise des décimaux ; laisser vide désactive la règle.",
+  "Dans la tolérance",
+  "Règle de tolérance numérique invalide."
 ]

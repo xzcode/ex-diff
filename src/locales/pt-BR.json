@@ -528,5 +528,8 @@
   "Formato do relatório",
   "Exportar relatório",
   "Todos os tipos",
-  "Os filtros de exibição não alteram as regras de comparação ou sincronização."
+  "Os filtros de exibição não alteram as regras de comparação ou sincronização.",
+  "A tolerância numérica absoluta usa decimais; deixe em branco para desativar.",
+  "Dentro da tolerância",
+  "Regra de tolerância numérica inválida."
 ]

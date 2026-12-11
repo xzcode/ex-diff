@@ -528,5 +528,8 @@
   "Berichtsformat",
   "Bericht exportieren",
   "Alle Eintragstypen",
-  "Anzeigefilter ändern keine Vergleichs- oder Synchronisierungsregeln."
+  "Anzeigefilter ändern keine Vergleichs- oder Synchronisierungsregeln.",
+  "Absolute numerische Toleranz mit Dezimalzahlen; leer deaktiviert die Regel.",
+  "Innerhalb der Toleranz",
+  "Ungültige numerische Toleranzregel."
 ]
