@@ -1,5 +1,5 @@
 import type {AssetRef,BytePatch,TableCell,TableSheet} from '../contracts'
-import {getCell,tableWidth,type ColumnPair,type RowPair} from './table-diff'
+import {getCell,tableWidth,withinNumericTolerance,type ColumnPair,type RowPair} from './table-diff'
 export const sameAsset=(a:AssetRef|undefined,b:AssetRef)=>!!a&&a.path===b.path&&a.name===b.name&&a.modified===b.modified&&a.size===b.size
 export function patchBytes(patches:BytePatch[],offset:number,original:Uint8Array,replacement:Uint8Array):BytePatch[]{
   if(!Number.isSafeInteger(offset)||offset<0||original.length!==replacement.length||!Number.isSafeInteger(offset+original.length))throw Error('Invalid binary edit range.')
@@ -49,7 +49,7 @@ export function removeRow(sheet:TableSheet,row:number,header:boolean):TableSheet
 // Merge using the compared column coordinates, not display order or key text.
 // Existing unmatched target fields are kept. A missing target row is appended
 // only when every target column has a counterpart; no guessed mappings.
-export function mergeRow(sheet:TableSheet,source:TableSheet,row:RowPair,columns:ColumnPair[],side:'left'|'right'):TableSheet{
+export function mergeRow(sheet:TableSheet,source:TableSheet,row:RowPair,columns:ColumnPair[],side:'left'|'right',ignoreType=false):TableSheet{
   const other=side==='left'?'right':'left'
   const dest=row[side],src=row[other]
   if(src===null)throw Error('The opposite row is absent.')
@@ -64,6 +64,7 @@ export function mergeRow(sheet:TableSheet,source:TableSheet,row:RowPair,columns:
   for(const c of mapped){
     const column=c[side]!-next.colStart,v=getCell(source,src,c[other])
     if(v===null)continue
+    if(dest!==null&&withinNumericTolerance(getCell(sheet,dest,c[side]),v,c.numericTolerance,ignoreType))continue
     if(column<0||column>=width||v.value.includes('\0'))throw Error('Invalid mapped cell.')
     while(cells.length<=column)cells.push(cell(''))
     cells[column]=cell(v.value)

@@ -113,3 +113,34 @@ describe('competitor-inspired table rules',()=>{
     expect(()=>decodeWorkspace(JSON.stringify(snapshot))).toThrow()
   })
 })
+
+describe('exact numeric column tolerance',()=>{
+  const opts={header:true,columnMode:'header' as const,rowMode:'key' as const,keyColumn:'header:id',ignoreType:false,tolerances:[{column:'header:n',value:'0.01'}]}
+  it('handles exact decimal boundaries and huge integers, preserving missing and nonnumeric differences',()=>{
+    const a=parseDelimited('id,n\n1,900719925474099312345.01\n2,-1.01\n3,1\n4,abc\n5,1',',')
+    const b=parseDelimited('id,n\n1,900719925474099312345.02\n2,-1.02\n3,1.01001\n4,xyz\n6,1',',')
+    const r=compareTables(a,b,opts)
+    expect(r.rows.map(row=>row.status)).toEqual(['same','same','changed','changed','leftOnly','rightOnly'])
+    expect([r.changed,r.toleratedCells,r.leftOnly,r.rightOnly]).toEqual([2,2,2,2])
+    expect(rowMatchesQuery(a,b,r.rows[0],r.columns,'900719925474099312345.02')).toBe(true)
+  })
+  it('rejects invalid and key-column rules and preserves exact type behavior',()=>{
+    const a=parseDelimited('id,n\n1,1',','),b=parseDelimited('id,n\n1,1.00',',')
+    expect(compareTables(a,b,{...opts,tolerances:[{column:'header:n',value:'0'}]}).toleratedCells).toBe(1)
+    for(const value of ['-1','Infinity','NaN','1e2','1,2',''])expect(()=>compareTables(a,b,{...opts,tolerances:[{column:'header:n',value}]})).toThrow('Invalid numeric tolerance')
+    expect(()=>compareTables(a,b,{...opts,tolerances:[{column:'header:id',value:'1'}]})).toThrow()
+    expect(()=>compareTables(a,b,{...opts,ignoredColumns:['header:n']})).toThrow()
+    const numeric={...a,rows:[a.rows[0],[a.rows[1][0],{kind:'number',value:'1'}]]}
+    expect(compareTables(numeric,b,opts).changed).toBe(1)
+    expect(compareTables(numeric,b,{...opts,ignoreType:true}).toleratedCells).toBe(1)
+  })
+  it('roundtrips decimal rules and accepts older sessions',()=>{
+    const s=newSession('table'),snapshot={version:1,sessions:[s],activeId:s.id,preferences:defaultPreferences,savedSessions:[]}
+    s.assetSettings!.tableTolerances=[{column:'header:n',value:'0.00000000000000000001'}]
+    expect(decodeWorkspace(JSON.stringify(snapshot)).sessions[0].assetSettings?.tableTolerances).toEqual(s.assetSettings!.tableTolerances)
+    s.assetSettings!.tableTolerances=[{column:'header:n',value:'-1'}]
+    expect(()=>decodeWorkspace(JSON.stringify(snapshot))).toThrow()
+    delete s.assetSettings!.tableTolerances
+    expect(()=>decodeWorkspace(JSON.stringify(snapshot))).not.toThrow()
+  })
+})

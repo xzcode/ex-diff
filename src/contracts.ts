@@ -134,6 +134,7 @@ export interface AssetSettings {
   tableIgnoreType: boolean
   tableExtraKeys?: string[]
   tableIgnoredColumns?: string[]
+  tableTolerances?: {column:string;value:string}[]
   leftSheet: string
   rightSheet: string
 }

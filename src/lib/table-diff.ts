@@ -2,9 +2,9 @@ import type {TableCell,TableSheet} from '../contracts'
 export type ColumnMode='position'|'header'
 export type RowMode='position'|'key'
 export type CellStatus='same'|'changed'|'leftOnly'|'rightOnly'
-export interface ColumnPair{id:string;left:number|null;right:number|null;leftName:string;rightName:string;different:boolean;ignored?:boolean}
+export interface ColumnPair{id:string;left:number|null;right:number|null;leftName:string;rightName:string;different:boolean;ignored?:boolean;numericTolerance?:string}
 export interface RowPair{left:number|null;right:number|null;key:string;id:string;status:CellStatus;changed:number;leftOnly:number;rightOnly:number}
-export interface TableResult{columns:ColumnPair[];rows:RowPair[];changed:number;leftOnly:number;rightOnly:number;changedRows:number;leftRows:number;rightRows:number;columnDifferences:number;ignoredCells:number}
+export interface TableResult{columns:ColumnPair[];rows:RowPair[];changed:number;leftOnly:number;rightOnly:number;changedRows:number;leftRows:number;rightRows:number;columnDifferences:number;ignoredCells:number;toleratedCells:number}
 
 export function parseDelimited(text:string,delimiter:string):TableSheet{
   if(![',','\t',';','|'].includes(delimiter))throw new Error('Unsupported delimiter.')
@@ -52,6 +52,28 @@ export function compareCells(a:TableCell|null,b:TableCell|null,ignoreType:boolea
   if(!b)return 'leftOnly'
   return a.value===b.value&&(ignoreType||a.kind===b.kind)?'same':'changed'
 }
+// Exact plain-decimal arithmetic without binary floating-point conversion.
+// Unsupported or exceptionally long values keep the existing exact comparison.
+function decimal(value:string):{coefficient:bigint;scale:number}|null{
+  if(value.length>4096||!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value))return null
+  const negative=value.startsWith('-'),unsigned=value.replace(/^[-+]/,'')
+  const [whole='',fraction='']=unsigned.split('.')
+  return {coefficient:BigInt((whole+fraction)||'0')*(negative?-1n:1n),scale:fraction.length}
+}
+export function validNumericTolerance(value:unknown):value is string{
+  if(typeof value!=='string'||value.startsWith('-'))return false
+  const n=decimal(value)
+  return n!==null&&n.coefficient>=0n
+}
+export function withinNumericTolerance(a:TableCell|null,b:TableCell|null,tolerance:string|undefined,ignoreType:boolean):boolean{
+  if(tolerance===undefined||!a||!b||(!ignoreType&&a.kind!==b.kind)||![a.kind,b.kind].every(k=>k==='string'||k==='number'||k==='integer'||k==='float'))return false
+  const x=decimal(a.value),y=decimal(b.value),t=validNumericTolerance(tolerance)?decimal(tolerance):null
+  if(!x||!y||!t)return false
+  const scale=Math.max(x.scale,y.scale,t.scale)
+  const at=(n:{coefficient:bigint;scale:number})=>n.coefficient*10n**BigInt(scale-n.scale)
+  const delta=at(x)-at(y)
+  return (delta<0n?-delta:delta)<=at(t)
+}
 export function alignColumns(left:TableSheet,right:TableSheet,header:boolean,mode:ColumnMode):ColumnPair[]{
   const indexes=(sheet:TableSheet)=>Array.from({length:tableWidth(sheet)},(_,i)=>sheet.colStart+i)
   const title=(sheet:TableSheet,col:number|null)=>col===null?'':header?getCell(sheet,sheet.rowStart,col)?.value??'':colLabel(col)
@@ -74,7 +96,7 @@ export function alignColumns(left:TableSheet,right:TableSheet,header:boolean,mod
 }
 export interface TableCompareOptions {
   header:boolean; columnMode:ColumnMode; rowMode:RowMode; keyColumn:string; ignoreType:boolean
-  extraKeyColumns?:readonly string[]; ignoredColumns?:readonly string[]
+  extraKeyColumns?:readonly string[]; ignoredColumns?:readonly string[]; tolerances?:readonly {column:string;value:string}[]
 }
 export function compareTables(left:TableSheet,right:TableSheet,options:TableCompareOptions):TableResult{
   const aligned=alignColumns(left,right,options.header,options.columnMode)
@@ -85,7 +107,14 @@ export function compareTables(left:TableSheet,right:TableSheet,options:TableComp
     const col=aligned.find(c=>c.id===id)
     if(!col||col.left===null||col.right===null)throw new Error('Ignored columns must exist on both sides. Clear or update comparison rules.')
   }
-  const columns=aligned.map(c=>ignored.has(c.id)?{...c,ignored:true}:c)
+  const toleranceMap=new Map<string,string>()
+  for(const rule of options.tolerances??[]){
+    const col=aligned.find(c=>c.id===rule.column)
+    if(!col||col.left===null||col.right===null||keys.includes(rule.column)||ignored.has(rule.column)||toleranceMap.has(rule.column)||!validNumericTolerance(rule.value))
+      throw new Error('Invalid numeric tolerance rule.')
+    toleranceMap.set(rule.column,rule.value)
+  }
+  const columns:ColumnPair[]=aligned.map(c=>ignored.has(c.id)?{...c,ignored:true}:toleranceMap.has(c.id)?{...c,numericTolerance:toleranceMap.get(c.id)}:c)
   const indices=(sheet:TableSheet)=>Array.from({length:Math.max(0,sheet.rows.length-(options.header?1:0))},(_,i)=>sheet.rowStart+i+(options.header?1:0))
   const a=indices(left),b=indices(right)
   let pairs:{left:number|null;right:number|null;key:string;id:string}[]
@@ -115,10 +144,17 @@ export function compareTables(left:TableSheet,right:TableSheet,options:TableComp
     const l=new Set(a),r=new Set(b)
     pairs=[...new Set([...a,...b])].sort((x,y)=>x-y).map(i=>({id:'row:'+i,left:l.has(i)?i:null,right:r.has(i)?i:null,key:String(i+1)}))
   }
-  const result:TableResult={columns,rows:[],changed:0,leftOnly:0,rightOnly:0,changedRows:0,leftRows:0,rightRows:0,columnDifferences:columns.filter(c=>c.different).length,ignoredCells:0}
+  const result:TableResult={columns,rows:[],changed:0,leftOnly:0,rightOnly:0,changedRows:0,leftRows:0,rightRows:0,columnDifferences:columns.filter(c=>c.different).length,ignoredCells:0,toleratedCells:0}
   for(const pair of pairs){
     const row:RowPair={...pair,status:'same',changed:0,leftOnly:0,rightOnly:0}
-    for(const column of columns){const status=compareCells(getCell(left,pair.left,column.left),getCell(right,pair.right,column.right),options.ignoreType);if(status!=='same'){if(column.ignored&&pair.left!==null&&pair.right!==null){result.ignoredCells++;continue}row[status]++;result[status]++}}
+    for(const column of columns){
+      const leftValue=getCell(left,pair.left,column.left),rightValue=getCell(right,pair.right,column.right)
+      const status=compareCells(leftValue,rightValue,options.ignoreType)
+      if(status==='same')continue
+      if(column.ignored&&pair.left!==null&&pair.right!==null){result.ignoredCells++;continue}
+      if(withinNumericTolerance(leftValue,rightValue,column.numericTolerance,options.ignoreType)){result.toleratedCells++;continue}
+      row[status]++;result[status]++
+    }
     if(pair.left===null){row.status='rightOnly';result.rightRows++}
     else if(pair.right===null){row.status='leftOnly';result.leftRows++}
     else if(row.changed||row.leftOnly||row.rightOnly){row.status='changed';result.changedRows++}
