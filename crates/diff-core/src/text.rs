@@ -36,6 +36,7 @@ pub struct TextOptions {
     pub ignore_line_endings: bool,
     pub ignore_line_prefixes: Vec<String>,
     pub ignore_line_regex: String,
+    pub ignore_jsonc_comments: bool,
 }
 
 impl Default for TextOptions {
@@ -48,6 +49,7 @@ impl Default for TextOptions {
             ignore_line_endings: true,
             ignore_line_prefixes: Vec::new(),
             ignore_line_regex: String::new(),
+            ignore_jsonc_comments: false,
         }
     }
 }
@@ -117,7 +119,87 @@ fn original_lines(text: &str) -> Vec<(&str, Ending)> {
     lines
 }
 
-fn comparison_lines(text: &str, options: &TextOptions, regex: Option<&Regex>) -> Lines {
+/// Lex JSON-with-comments without deleting anything inside a quoted string.
+/// Preserve token boundaries, newline coordinates and non-comment whitespace.
+/// A strict JSON validation of the masked text rejects unsupported syntax.
+fn jsonc_lines(lines: &[(&str, Ending)]) -> Result<Vec<Option<String>>, String> {
+    let mut block = false;
+    let mut masked = Vec::with_capacity(lines.len());
+    let mut validation = String::new();
+    for (line, _) in lines {
+        let mut chars = line.chars().peekable();
+        let mut output = String::new();
+        let mut quoted = false;
+        let mut escaped = false;
+        let mut touched = block;
+        let mut separator = false;
+        while let Some(ch) = chars.next() {
+            if block {
+                if ch == '*' && chars.peek() == Some(&'/') {
+                    chars.next();
+                    block = false;
+                    separator = true;
+                }
+                continue;
+            }
+            if quoted {
+                output.push(ch);
+                if escaped {
+                    escaped = false;
+                } else if ch == '\\' {
+                    escaped = true;
+                } else if ch == '"' {
+                    quoted = false;
+                }
+                continue;
+            }
+            if ch == '/' && chars.peek() == Some(&'/') {
+                touched = true;
+                break;
+            }
+            if ch == '/' && chars.peek() == Some(&'*') {
+                chars.next();
+                touched = true;
+                block = true;
+                continue;
+            }
+            if separator {
+                if !ch.is_whitespace()
+                    && output.chars().last().is_some_and(|c| !c.is_whitespace())
+                {
+                    output.push(' ');
+                }
+                separator = false;
+            }
+            if ch == '"' {
+                quoted = true;
+            }
+            output.push(ch);
+        }
+        if quoted {
+            return Err("JSONC comment filtering requires closed JSON strings.".into());
+        }
+        validation.push_str(&output);
+        validation.push('\n');
+        masked.push(if touched && output.trim().is_empty() {
+            None
+        } else {
+            Some(output)
+        });
+    }
+    if block {
+        return Err("JSONC comment filtering found an unclosed block comment.".into());
+    }
+    serde_json::from_str::<serde::de::IgnoredAny>(&validation)
+        .map_err(|e| format!("JSONC comment filtering requires valid JSON plus comments: {e}"))?;
+    Ok(masked)
+}
+
+fn comparison_lines(
+    text: &str,
+    options: &TextOptions,
+    regex: Option<&Regex>,
+) -> Result<Lines, String> {
     let prefixes: Vec<&str> = options
         .ignore_line_prefixes
         .iter()
@@ -126,8 +208,22 @@ fn comparison_lines(text: &str, options: &TextOptions, regex: Option<&Regex>) ->
         .collect();
     let mut keys = Vec::new();
     let mut original_indexes = Vec::new();
-    for (index, (line, ending)) in original_lines(text).into_iter().enumerate() {
-        if options.ignore_blank_lines && line.trim().is_empty() {
+    let lines = original_lines(text);
+    let masked = if options.ignore_jsonc_comments {
+        Some(jsonc_lines(&lines)?)
+    } else {
+        None
+    };
+    for (index, (line, ending)) in lines.into_iter().enumerate() {
+        let normalized_line = if let Some(masked) = &masked {
+            let Some(value) = &masked[index] else {
+                continue;
+            };
+            value.as_str()
+        } else {
+            line
+        };
+        if options.ignore_blank_lines && normalized_line.trim().is_empty() {
             continue;
         }
         if prefixes
@@ -138,9 +234,12 @@ fn comparison_lines(text: &str, options: &TextOptions, regex: Option<&Regex>) ->
             continue;
         }
         let mut normalized = match options.whitespace {
-            Whitespace::None => line.to_owned(),
-            Whitespace::Trim => line.trim().to_owned(),
-            Whitespace::All => line.chars().filter(|c| !c.is_whitespace()).collect(),
+            Whitespace::None => normalized_line.to_owned(),
+            Whitespace::Trim => normalized_line.trim().to_owned(),
+            Whitespace::All => normalized_line
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect(),
         };
         if options.ignore_case {
             normalized = normalized.to_lowercase();
@@ -155,10 +254,10 @@ fn comparison_lines(text: &str, options: &TextOptions, regex: Option<&Regex>) ->
         });
         original_indexes.push(index);
     }
-    Lines {
+    Ok(Lines {
         keys,
         original_indexes,
-    }
+    })
 }
 
 /// A nonempty hunk includes ignored lines *between* its changed real lines, but
@@ -188,8 +287,8 @@ pub fn compare_text(
     } else {
         Some(Regex::new(&options.ignore_line_regex).map_err(|err| err.to_string())?)
     };
-    let left = comparison_lines(left, options, regex.as_ref());
-    let right = comparison_lines(right, options, regex.as_ref());
+    let left = comparison_lines(left, options, regex.as_ref())?;
+    let right = comparison_lines(right, options, regex.as_ref())?;
     let algorithm = match options.algorithm {
         TextAlgorithm::Myers => Algorithm::Myers,
         TextAlgorithm::Patience => Algorithm::Patience,

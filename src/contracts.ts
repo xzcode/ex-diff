@@ -30,6 +30,7 @@ export interface TextOptions {
   ignoreLineEndings: boolean
   ignoreLinePrefixes?: string[]
   ignoreLineRegex?: string
+  ignoreJsoncComments?: boolean
 }
 export interface TextHunk {
   leftStart: number
