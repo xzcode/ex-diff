@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """Validate release identity and produce hashes of final, named assets."""
-import hashlib, json, pathlib, re, sys
+import hashlib, json, pathlib, re, sys, tomllib
 root=pathlib.Path(__file__).resolve().parents[1]
 tag=sys.argv[1]
 version=json.loads((root/'package.json').read_text())['version']
 tauri=json.loads((root/'src-tauri/tauri.conf.json').read_text())['version']
 cargo=re.search(r'(?m)^version = "([^"]+)"$',(root/'Cargo.toml').read_text())[1]
-assert version==tauri==cargo, 'Version mismatch'
+npm_lock=json.loads((root/'package-lock.json').read_text())
+core=tomllib.loads((root/'crates/diff-core/Cargo.toml').read_text())['package']['version']
+rust_lock=tomllib.loads((root/'Cargo.lock').read_text())['package']
+for crate in ('diff-ex','diff-ex-cli','diff-ex-core'):
+    assert [p['version'] for p in rust_lock if p['name']==crate]==[version], 'Rust lock version mismatch: '+crate
+assert version==tauri==cargo==core==npm_lock['version']==npm_lock['packages']['']['version'], 'Version mismatch'
 assert re.fullmatch('v'+re.escape(version)+r'(?:-preview\.[1-9][0-9]*)?',tag), 'Invalid release ref/version'
 if len(sys.argv)>2:
     folder=pathlib.Path(sys.argv[2])

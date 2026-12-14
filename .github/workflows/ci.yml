@@ -49,6 +49,8 @@ jobs:
           sudo apt-get update -o Acquire::Retries=3
           sudo apt-get install -y libssl-dev openssh-server poppler-utils libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev
       - run: npm ci
+      - name: Validate all version manifests and lockfiles
+        run: python3 scripts/test-release-layout.py "v$(node -p "require('./package.json').version")"
       - run: cargo fmt --all -- --check
       - run: cargo test --locked -p diff-ex-core
       - name: Build and verify standalone CLI
