@@ -8,6 +8,8 @@ import { compareText, isDesktop } from '../lib/bridge'
 import { isSideDirty } from '../lib/workspace'
 import { codeLanguages, languageForFile, monaco, setMonacoTheme } from '../lib/monaco'
 import { mergeLineChange } from '../lib/compare-ui-merge'
+import { createLatestTaskRunner } from '../lib/latest-work'
+import { countTextLines, nearestDifference } from '../lib/text-review-performance'
 import { resolveTextView, defaultDifferenceShortcuts, navigationTitle } from '../lib/review-preferences'
 import type { DifferenceNavigationRequest, TextViewOptions } from '../contracts'
 
@@ -50,12 +52,13 @@ let disposables: monaco.IDisposable[] = []
 let localizedActions: monaco.IDisposable[] = []
 let timer: ReturnType<typeof setTimeout> | undefined
 let requestId = 0
+const comparisonRunner=createLatestTaskRunner()
 let externalUpdate = false
 let alive = true
 const sides: Side[] = ['left', 'right']
 const rulesActive = computed(() => props.session.textOptions.ignoreCase || props.session.textOptions.ignoreBlankLines || props.session.textOptions.whitespace !== 'none' || !props.session.textOptions.ignoreLineEndings || !!props.session.textOptions.ignoreLinePrefixes?.some(p => p.trim()) || !!props.session.textOptions.ignoreLineRegex || !!props.session.textOptions.ignoreJsoncComments)
 const currentLabel = computed(() => current.value < 0 ? `0 / ${rawCount.value}` : `${current.value + 1} / ${rawCount.value}`)
-const lineCount = (value: string) => value.split(/\r\n|\r|\n/).length
+const lineCounts=computed(()=>({left:countTextLines(props.session.left.content),right:countTextLines(props.session.right.content)}))
 const dirty = (side: Side) => isSideDirty(props.session, side)
 const contentEditor = (side: Side) => side === 'left' ? editor?.getOriginalEditor() : editor?.getModifiedEditor()
 const documentModel = (side: Side) => side === 'left' ? original : modified
@@ -107,11 +110,13 @@ function syncContent(side: Side, value: string) {
 }
 function scheduleCompare() {
   if (timer) clearTimeout(timer)
+  comparisonRunner.clear()
   const thisRequest = ++requestId
   result.value = undefined
   error.value = ''
   busy.value = true
-  timer = setTimeout(async () => {
+  timer = setTimeout(() => comparisonRunner.submit(async () => {
+    if(!alive||thisRequest!==requestId)return
     try {
       const next = await compareText(props.session.left.content, props.session.right.content, { ...props.session.textOptions })
       if (alive && thisRequest === requestId) result.value = next
@@ -120,15 +125,10 @@ function scheduleCompare() {
     } finally {
       if (alive && thisRequest === requestId) busy.value = false
     }
-  }, 220)
+  }), 220)
 }
 function selectCurrentFromCursor(side: Side, line: number) {
-  if (!rawChanges.length) return
-  const starts = rawChanges.map(change => side === 'left' ? change.originalStartLineNumber : change.modifiedStartLineNumber)
-  let selected = starts.findIndex(start => start >= line)
-  if (selected < 0) selected = starts.length - 1
-  if (selected > 0 && starts[selected]! > line) selected -= 1
-  current.value = selected
+  if(rawChanges.length)current.value=nearestDifference(rawChanges,side,line)
 }
 function navigate(direction: -1 | 1) {
   if (!rawChanges.length) return
@@ -145,6 +145,8 @@ function revealDifference(index:number) {
   const target = contentEditor(activeSide.value)
   target?.setPosition({ lineNumber: activeSide.value === 'left' ? originalLine : modifiedLine, column: 1 })
   target?.focus()
+  // Keep explicit navigation selected when insertion anchors share a line.
+  current.value=index
 }
 function replaceContents(side: Side, content: string) {
   const model = documentModel(side)
@@ -273,6 +275,7 @@ watch(() => [props.preferences.fontSize, split.value, collapsed.value, wrap.valu
 onBeforeUnmount(() => {
   alive = false
   requestId += 1
+  comparisonRunner.clear()
   if (timer) clearTimeout(timer)
   localizedActions.forEach(action => action.dispose())
   localizedActions = []
@@ -346,7 +349,7 @@ onBeforeUnmount(() => {
     <div v-if="session.left.lineEnding === 'mixed' || session.right.lineEnding === 'mixed'" class="mixed-note">{{ t('Mixed line endings detected. Editing normalizes line endings; choose LF, CRLF or CR in file options before saving.') }}</div>
     <div v-if="error" class="compare-error" role="alert">{{ error }}</div>
     <div ref="host" class="monaco-host" />
-    <div class="file-statuses" :style="{ gridTemplateColumns: `${headerLeftPercent}% 1fr` }"><div v-for="side in sides" :key="side"><span>{{ lineCount(session[side].content).toLocaleString() }} {{ t('lines') }}</span><span>{{ session[side].encoding.toUpperCase() }}{{ session[side].bom ? ' BOM' : '' }}</span><span>{{ session[side].lineEnding.toUpperCase() }}</span><span v-if="activeSide === side" class="cursor-info">{{ t('Ln') }} {{ cursor.line }}, {{ t('Col') }} {{ cursor.column }}</span></div></div>
+    <div class="file-statuses" :style="{ gridTemplateColumns: `${headerLeftPercent}% 1fr` }"><div v-for="side in sides" :key="side"><span>{{ lineCounts[side].toLocaleString() }} {{ t('lines') }}</span><span>{{ session[side].encoding.toUpperCase() }}{{ session[side].bom ? ' BOM' : '' }}</span><span>{{ session[side].lineEnding.toUpperCase() }}</span><span v-if="activeSide === side" class="cursor-info">{{ t('Ln') }} {{ cursor.line }}, {{ t('Col') }} {{ cursor.column }}</span></div></div>
     <div class="comparison-summary" aria-live="polite">
       <span v-if="busy" class="muted">{{ t('Comparing…') }}</span>
       <template v-else-if="result"><span v-if="result.equal" class="equal-status"><Check :size="14" />{{ rulesActive ? t('Equal under current rules') : t('Contents are equal') }}</span><template v-else><span class="stat added">+{{ result.added }} {{ t('added') }}</span><span class="stat removed">−{{ result.removed }} {{ t('removed') }}</span><span class="stat modified">{{ result.modified }} {{ t('modified') }}</span><span class="muted">{{ result.hunks.length }} {{ t('change blocks') }}</span></template></template>

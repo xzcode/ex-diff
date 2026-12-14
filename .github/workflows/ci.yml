@@ -36,7 +36,17 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Native fixture prerequisites
         run: |
-          sudo apt-get update
+          # Hosted runner only: the Microsoft product feed is unrelated to
+          # these dependencies and has returned HTTP 403. Preserve signature
+          # checks and Ubuntu sources.
+          for source in /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; do
+            if [ -f "$source" ] && grep -q 'packages.microsoft.com/ubuntu/' "$source"; then
+              if ! grep -Eo 'https?://[^[:space:]]+' "$source" | grep -qv '^https://packages.microsoft.com/ubuntu/'; then
+                sudo mv "$source" "$source.ex-diff-disabled"
+              fi
+            fi
+          done
+          sudo apt-get update -o Acquire::Retries=3
           sudo apt-get install -y libssl-dev openssh-server poppler-utils libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev
       - run: npm ci
       - run: cargo fmt --all -- --check
@@ -103,7 +113,7 @@ jobs:
       - name: Linux desktop prerequisites
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
+          sudo apt-get update -o Acquire::Retries=3
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev patchelf xvfb xauth dbus-x11 shared-mime-info desktop-file-utils libfile-mimeinfo-perl
       - uses: dtolnay/rust-toolchain@stable
         with:
