@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — M20 review preferences
+
+- Configurable first/previous/next/last difference shortcuts for text and folder compare, duplicate prevention and reset; existing F7 defaults retained.
+- Context-aware key routing, current shortcut hints and help, per-session text view restoration and reset with optional wrapping override.
+- Twelve-language labels and regression coverage; no new comparison workspace or remote/database writes.
+
 ## Unreleased — M19 precise comparison rules
 
 - Per-column exact decimal numeric tolerance, separate tolerated counts and preserved within-tolerance merge targets.

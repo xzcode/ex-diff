@@ -533,5 +533,11 @@
   "Dans la tolérance",
   "Règle de tolérance numérique invalide.",
   "Ignorer les commentaires JSONC",
-  "JSON avec commentaires uniquement ; les chaînes entre guillemets sont conservées. Le JSON invalide et les virgules finales sont refusés. Les autres règles d’espacement restent applicables."
+  "JSON avec commentaires uniquement ; les chaînes entre guillemets sont conservées. Le JSON invalide et les virgules finales sont refusés. Les autres règles d’espacement restent applicables.",
+  "Désactivé",
+  "Réinitialiser les raccourcis",
+  "Raccourcis de navigation des différences",
+  "S’applique aux comparaisons de texte et de dossiers. Chaque touche attribuée doit être unique.",
+  "Réinitialiser la vue",
+  "Lignes de contexte inchangées"
 ]

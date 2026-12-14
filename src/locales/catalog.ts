@@ -534,7 +534,13 @@ export const english = [
   "Within tolerance",
   "Invalid numeric tolerance rule.",
   "Ignore JSONC comments",
-  "JSON plus comments only; quoted strings are preserved. Invalid JSON or trailing commas are rejected. Other whitespace rules still apply."
+  "JSON plus comments only; quoted strings are preserved. Invalid JSON or trailing commas are rejected. Other whitespace rules still apply.",
+  "Disabled",
+  "Reset shortcuts",
+  "Difference navigation shortcuts",
+  "Applies to text and folder comparisons. Assigned keys must be unique.",
+  "Reset view",
+  "Unchanged context lines"
 ] as const
 export const simplified = [
   "文本对比",
@@ -1071,5 +1077,11 @@ export const simplified = [
   "容差范围内",
   "数值容差规则无效。",
   "忽略 JSONC 注释",
-  "仅支持 JSON 加注释；保留带引号的字符串。无效 JSON 或尾随逗号会报错。其他空白规则仍然生效。"
+  "仅支持 JSON 加注释；保留带引号的字符串。无效 JSON 或尾随逗号会报错。其他空白规则仍然生效。",
+  "禁用",
+  "重置快捷键",
+  "差异导航快捷键",
+  "适用于文本及目录对比，已分配的快捷键不能重复。",
+  "重置视图",
+  "未变更上下文行数"
 ] as const

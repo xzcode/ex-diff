@@ -533,5 +533,11 @@
   "Dalam toleransi",
   "Peraturan toleransi angka tidak sah.",
   "Abaikan komen JSONC",
-  "JSON dengan komen sahaja; rentetan dalam tanda petikan dikekalkan. JSON tidak sah atau koma akhir ditolak. Peraturan ruang kosong lain masih digunakan."
+  "JSON dengan komen sahaja; rentetan dalam tanda petikan dikekalkan. JSON tidak sah atau koma akhir ditolak. Peraturan ruang kosong lain masih digunakan.",
+  "Dilumpuhkan",
+  "Tetapkan semula pintasan",
+  "Pintasan navigasi perbezaan",
+  "Terpakai pada perbandingan teks dan folder. Kekunci yang ditetapkan mesti unik.",
+  "Tetapkan semula paparan",
+  "Baris konteks tidak berubah"
 ]

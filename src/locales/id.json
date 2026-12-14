@@ -533,5 +533,11 @@
   "Dalam toleransi",
   "Aturan toleransi numerik tidak valid.",
   "Abaikan komentar JSONC",
-  "Hanya JSON dengan komentar; string dalam tanda kutip dipertahankan. JSON tidak valid atau koma di akhir ditolak. Aturan spasi lain tetap berlaku."
+  "Hanya JSON dengan komentar; string dalam tanda kutip dipertahankan. JSON tidak valid atau koma di akhir ditolak. Aturan spasi lain tetap berlaku.",
+  "Nonaktif",
+  "Reset pintasan",
+  "Pintasan navigasi perbedaan",
+  "Berlaku untuk perbandingan teks dan folder. Tombol yang ditetapkan harus unik.",
+  "Reset tampilan",
+  "Baris konteks yang tidak berubah"
 ]

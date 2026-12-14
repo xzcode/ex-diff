@@ -533,5 +533,11 @@
   "Innerhalb der Toleranz",
   "Ungültige numerische Toleranzregel.",
   "JSONC-Kommentare ignorieren",
-  "Nur JSON mit Kommentaren; Zeichenfolgen in Anführungszeichen bleiben erhalten. Ungültiges JSON oder abschließende Kommas werden abgelehnt. Andere Leerraumregeln gelten weiterhin."
+  "Nur JSON mit Kommentaren; Zeichenfolgen in Anführungszeichen bleiben erhalten. Ungültiges JSON oder abschließende Kommas werden abgelehnt. Andere Leerraumregeln gelten weiterhin.",
+  "Deaktiviert",
+  "Tastenkürzel zurücksetzen",
+  "Tastenkürzel für Differenzen",
+  "Gilt für Text- und Ordnervergleiche. Zugewiesene Tasten müssen eindeutig sein.",
+  "Ansicht zurücksetzen",
+  "Unveränderte Kontextzeilen"
 ]

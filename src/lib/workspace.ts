@@ -1,4 +1,5 @@
 import { isLocale } from './i18n'
+import { validDifferenceShortcuts, validTextView } from './review-preferences'
 import { validNumericTolerance } from './table-diff'
 import { validBatchItem } from './batch-manifest'
 import type { AssetRef, AssetSettings, BinaryDraft, TableDraft, DbProfile, DbSource, DbOptions, DbEngine, MergeDraft, GitSelection, RemoteSelection, SshProfile, CompareKind, CompareSession, Preferences, Side, TextDocument } from '../contracts'
@@ -118,6 +119,7 @@ function validSession(v: unknown): v is CompareSession {
     (s.kind !== 'merge' ? s.merge === undefined : validMerge(s.merge)) &&
     (s.assetSources === undefined || (!!s.assetSources && validAsset(s.assetSources.left) && validAsset(s.assetSources.right))) &&
     (s.assetSettings === undefined || validAssetSettings(s.assetSettings)) &&
+    (s.textView === undefined || validTextView(s.textView)) &&
     validDocument(s.left) && validDocument(s.right) && typeof s.savedLeft === 'string' && typeof s.savedRight === 'string' &&
     typeof s.leftRoot === 'string' && typeof s.rightRoot === 'string' && !!s.textOptions && !!s.structuredOptions && !!s.directoryOptions &&
     (s.textOptions.ignoreLinePrefixes === undefined || (Array.isArray(s.textOptions.ignoreLinePrefixes) && s.textOptions.ignoreLinePrefixes.every(p => typeof p === 'string'))) &&
@@ -138,7 +140,7 @@ export function decodeWorkspace(text: string): Workspace {
     throw new Error('The workspace has an unsupported version or malformed session data.')
   }
   const p = w.preferences
-  if (!p || (p.dbProfiles!==undefined&&(!Array.isArray(p.dbProfiles)||!p.dbProfiles.every(validDbProfile)||new Set(p.dbProfiles.map(v=>v.name)).size!==p.dbProfiles.length)) || (p.remoteProfiles!==undefined && (!Array.isArray(p.remoteProfiles)||!p.remoteProfiles.every(validSshProfile)||new Set(p.remoteProfiles.map(v=>v.name)).size!==p.remoteProfiles.length)) || !['dark', 'black', 'gray', 'white', 'light'].includes(p.theme) || !isLocale(p.locale) ||
+  if (!p || (p.differenceShortcuts!==undefined&&!validDifferenceShortcuts(p.differenceShortcuts)) || (p.dbProfiles!==undefined&&(!Array.isArray(p.dbProfiles)||!p.dbProfiles.every(validDbProfile)||new Set(p.dbProfiles.map(v=>v.name)).size!==p.dbProfiles.length)) || (p.remoteProfiles!==undefined && (!Array.isArray(p.remoteProfiles)||!p.remoteProfiles.every(validSshProfile)||new Set(p.remoteProfiles.map(v=>v.name)).size!==p.remoteProfiles.length)) || !['dark', 'black', 'gray', 'white', 'light'].includes(p.theme) || !isLocale(p.locale) ||
     !Number.isFinite(p.fontSize) || p.fontSize < 8 || p.fontSize > 40 || typeof p.wordWrap !== 'boolean' || typeof p.showSidebar !== 'boolean') throw new Error('Invalid workspace preferences')
   if (new Set(w.sessions.map(s => s.id)).size !== w.sessions.length) throw new Error('Duplicate session identifiers')
   w.activeId = w.sessions.some(s => s.id === w.activeId) ? w.activeId : w.sessions[0]?.id || ''

@@ -533,5 +533,11 @@
   "Dentro da tolerância",
   "Regra de tolerância numérica inválida.",
   "Ignorar comentários JSONC",
-  "Apenas JSON com comentários; strings entre aspas são preservadas. JSON inválido ou vírgulas finais são rejeitados. Outras regras de espaços continuam válidas."
+  "Apenas JSON com comentários; strings entre aspas são preservadas. JSON inválido ou vírgulas finais são rejeitados. Outras regras de espaços continuam válidas.",
+  "Desativado",
+  "Redefinir atalhos",
+  "Atalhos de navegação de diferenças",
+  "Aplica-se à comparação de textos e pastas. As teclas atribuídas devem ser exclusivas.",
+  "Redefinir visualização",
+  "Linhas de contexto sem alterações"
 ]

@@ -2,12 +2,14 @@
 import { findRenameCandidates } from '../lib/renames'
 import { countEntries, reviewRows, differenceIndex, makeFolderReport, folderReportHtml, type FolderReviewOptions, type ReviewKind } from '../lib/folder-review'
 import { translate } from '../lib/i18n'
+import { navigationTitle } from '../lib/review-preferences'
+import type { DifferenceNavigationRequest, DifferenceShortcuts } from '../contracts'
 import type { Language } from '../contracts'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDown, ChevronsUp, Download, FileCode2, Folder, FolderOpen, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Square, X, AlertTriangle } from 'lucide-vue-next'
 import type { CompareSession, DirectoryEntry, DirectoryOptions, DirectoryResult, EntryStatus, SyncMode, SyncPlan, SyncResult } from '../contracts'
 import { cancelJob, chooseDirectory, compareFolders, discardSync, executeSync, isDesktop, previewSync, chooseSavePath, writeText } from '../lib/bridge'
-const props = defineProps<{ session: CompareSession; language: Language }>()
+const props = defineProps<{ session: CompareSession; language: Language; shortcuts:DifferenceShortcuts; navigationRequest?:DifferenceNavigationRequest }>()
 const emit = defineEmits<{
   'update-roots': [left: string, right: string]
   'update-options': [options: DirectoryOptions]
@@ -64,6 +66,7 @@ async function jumpDifference(where:'first'|'last'|'previous'|'next',focus=false
   scrollTop.value=el.scrollTop
   if(focus){await nextTick();el.querySelector<HTMLElement>('.directory-file.selected')?.focus({preventScroll:true})}
 }
+watch(()=>props.navigationRequest,request=>{if(request?.sessionId===props.session.id&&!busy.value&&!reporting.value)void jumpDifference(request.action,true)})
 async function saveReviewReport(){
   const snapshot=results.value
   if(!snapshot||!isDesktop||busy.value||reporting.value)return
@@ -167,11 +170,11 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); if (job.value) vo
       <label>{{ tr('Extensions') }} <input v-model="extensions" :aria-label="tr('Extensions')" placeholder=".txt, .json, .tar.gz"/></label>
       <button class="btn" @click="resetReview">{{ tr('Clear filters') }}</button>
       <div class="folder-difference-nav">
-        <button class="btn-icon" :disabled="!!busy||!reviewedDifferences.length" :title="tr('First difference')" :aria-label="tr('First difference')" @click="jumpDifference('first')"><ChevronsUp :size="16"/></button>
-        <button class="btn-icon" :disabled="!!busy||!reviewedDifferences.length" :title="tr('Previous difference')" :aria-label="tr('Previous difference')" @click="jumpDifference('previous')"><ArrowUp :size="16"/></button>
+        <button class="btn-icon" :disabled="!!busy||!reviewedDifferences.length" :title="navigationTitle(tr('First difference'),shortcuts.first)" :aria-label="tr('First difference')" @click="jumpDifference('first')"><ChevronsUp :size="16"/></button>
+        <button class="btn-icon" :disabled="!!busy||!reviewedDifferences.length" :title="navigationTitle(tr('Previous difference'),shortcuts.previous)" :aria-label="tr('Previous difference')" @click="jumpDifference('previous')"><ArrowUp :size="16"/></button>
         <span class="muted">{{ selectedDifference+1 }} / {{ reviewedDifferences.length }}</span>
-        <button class="btn-icon" :disabled="!!busy||!reviewedDifferences.length" :title="tr('Next difference')" :aria-label="tr('Next difference')" @click="jumpDifference('next')"><ArrowDown :size="16"/></button>
-        <button class="btn-icon" :disabled="!!busy||!reviewedDifferences.length" :title="tr('Last difference')" :aria-label="tr('Last difference')" @click="jumpDifference('last')"><ChevronsDown :size="16"/></button>
+        <button class="btn-icon" :disabled="!!busy||!reviewedDifferences.length" :title="navigationTitle(tr('Next difference'),shortcuts.next)" :aria-label="tr('Next difference')" @click="jumpDifference('next')"><ArrowDown :size="16"/></button>
+        <button class="btn-icon" :disabled="!!busy||!reviewedDifferences.length" :title="navigationTitle(tr('Last difference'),shortcuts.last)" :aria-label="tr('Last difference')" @click="jumpDifference('last')"><ChevronsDown :size="16"/></button>
       </div>
     </div>
     <div v-if="results" class="folder-report-bar">

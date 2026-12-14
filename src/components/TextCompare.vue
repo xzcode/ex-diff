@@ -8,23 +8,30 @@ import { compareText, isDesktop } from '../lib/bridge'
 import { isSideDirty } from '../lib/workspace'
 import { codeLanguages, languageForFile, monaco, setMonacoTheme } from '../lib/monaco'
 import { mergeLineChange } from '../lib/compare-ui-merge'
+import { resolveTextView, defaultDifferenceShortcuts, navigationTitle } from '../lib/review-preferences'
+import type { DifferenceNavigationRequest, TextViewOptions } from '../contracts'
 
-const props = defineProps<{ session: CompareSession; preferences: Preferences; language: Language }>()
+const props = defineProps<{ session: CompareSession; preferences: Preferences; language: Language; navigationRequest?: DifferenceNavigationRequest }>()
 const emit = defineEmits<{
   change: [side: Side, content: string]
   open: [side: Side, encoding?: string]
   save: [side: Side, saveAs?: boolean]
   'update-options': [options: TextOptions]
   'update-document': [side: Side, patch: Partial<TextDocument>]
+  'update-view': [view: TextViewOptions | undefined]
 }>()
 const t = (key: string, ...args: (string | number)[]) => translate(props.language, key, ...args)
 const host = ref<HTMLDivElement>()
-const split = ref(true)
+const view = computed(()=>resolveTextView(props.session.textView))
+function updateView(patch:Partial<TextViewOptions>){emit('update-view',{...view.value,...patch})}
+const split = computed({get:()=>view.value.layout==='split',set:value=>updateView({layout:value?'split':'inline'})})
 const headerLeftPercent = ref(50)
-const collapsed = ref(false)
-const wrap = ref(props.preferences.wordWrap)
+const collapsed = computed({get:()=>view.value.collapsed,set:value=>updateView({collapsed:value})})
+const wrap = computed({get:()=>view.value.wordWrap??props.preferences.wordWrap,set:value=>updateView({wordWrap:value})})
 const optionsVisible = ref(false)
-const syntax = ref('auto')
+const syntax = computed({get:()=>view.value.syntax,set:value=>updateView({syntax:value})})
+const contextLines=computed(()=>view.value.contextLines)
+const shortcuts=computed(()=>props.preferences.differenceShortcuts??defaultDifferenceShortcuts)
 const activeSide = ref<Side>('right')
 const current = ref(-1)
 const rawCount = ref(0)
@@ -83,7 +90,7 @@ function syncOptions() {
     diffWordWrap: wrap.value ? 'on' : 'off',
     fontSize: props.preferences.fontSize,
     lineHeight: Math.round(props.preferences.fontSize * 1.65),
-    hideUnchangedRegions: { enabled: collapsed.value, contextLineCount: 3, minimumLineCount: 4, revealLineCount: 12 },
+    hideUnchangedRegions: { enabled: collapsed.value, contextLineCount: contextLines.value, minimumLineCount: 4, revealLineCount: 12 },
   })
   syncHeaderSplit()
 }
@@ -184,11 +191,17 @@ function syncLocalizedActions() {
     localizedActions.push(pane.addAction({ id: 'diff-ex.save-file', label: t('Save file'), keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS], run: () => emit('save', side) }))
     localizedActions.push(pane.addAction({ id: 'diff-ex.save-file-as', label: t('Save file as'), keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyS], run: () => emit('save', side, true) }))
     localizedActions.push(pane.addAction({ id: 'diff-ex.open-file', label: t('Open file'), keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyO], run: () => emit('open', side) }))
-    localizedActions.push(pane.addAction({ id: 'diff-ex.next-change', label: t('Next difference'), keybindings: [monaco.KeyCode.F7], run: () => navigate(1) }))
-    localizedActions.push(pane.addAction({ id: 'diff-ex.previous-change', label: t('Previous difference'), keybindings: [monaco.KeyMod.Shift | monaco.KeyCode.F7], run: () => navigate(-1) }))
+    localizedActions.push(pane.addAction({ id: 'diff-ex.next-change', label: t('Next difference'), run: () => navigate(1) }))
+    localizedActions.push(pane.addAction({ id: 'diff-ex.previous-change', label: t('Previous difference'), run: () => navigate(-1) }))
   }
 }
 watch(() => props.language, syncLocalizedActions)
+watch(()=>props.navigationRequest,request=>{
+  if(!request||request.sessionId!==props.session.id||!ready.value||!rawCount.value)return
+  if(request.action==='first')revealDifference(0)
+  else if(request.action==='last')revealDifference(rawCount.value-1)
+  else navigate(request.action==='next'?1:-1)
+})
 onMounted(async () => {
   await nextTick()
   if (!host.value || !alive) return
@@ -225,6 +238,7 @@ onMounted(async () => {
   modified.updateOptions({ tabSize: 2 })
   editor.setModel({ original, modified })
   syncOptions()
+  syncLanguage()
   for (const side of sides) {
     const model = documentModel(side)!
     const pane = contentEditor(side)!
@@ -255,8 +269,7 @@ watch(() => props.session.right.content, value => syncContent('right', value))
 watch(() => [props.session.left.content, props.session.right.content, props.session.textOptions], scheduleCompare, { deep: true })
 watch(() => [props.session.left.name, props.session.right.name, syntax.value], syncLanguage)
 watch(() => props.preferences.theme, setMonacoTheme)
-watch(() => props.preferences.wordWrap, value => { wrap.value = value })
-watch(() => [props.preferences.fontSize, split.value, collapsed.value, wrap.value], syncOptions)
+watch(() => [props.preferences.fontSize, split.value, collapsed.value, wrap.value, contextLines.value], syncOptions)
 onBeforeUnmount(() => {
   alive = false
   requestId += 1
@@ -275,11 +288,11 @@ onBeforeUnmount(() => {
   <section class="text-workspace" :aria-label="t('Text comparison')">
     <div class="text-tools">
       <div class="tool-group">
-        <button class="btn-icon" :title="t('First difference')" :aria-label="t('First difference')" :disabled="!rawCount" @click="revealDifference(0)"><ChevronsUp :size="16" /></button>
-        <button class="btn-icon" :title="t('Previous difference (Shift+F7)')" :aria-label="t('Previous difference')" :disabled="!rawCount" @click="navigate(-1)"><ArrowUp :size="16" /></button>
+        <button class="btn-icon" :title="navigationTitle(t('First difference'),shortcuts.first)" :aria-label="t('First difference')" :disabled="!rawCount" @click="revealDifference(0)"><ChevronsUp :size="16" /></button>
+        <button class="btn-icon" :title="navigationTitle(t('Previous difference'),shortcuts.previous)" :aria-label="t('Previous difference')" :disabled="!rawCount" @click="navigate(-1)"><ArrowUp :size="16" /></button>
         <span class="hunk-counter" :title="t('Visual differences')">{{ currentLabel }}</span>
-        <button class="btn-icon" :title="t('Next difference (F7)')" :aria-label="t('Next difference')" :disabled="!rawCount" @click="navigate(1)"><ArrowDown :size="16" /></button>
-        <button class="btn-icon" :title="t('Last difference')" :aria-label="t('Last difference')" :disabled="!rawCount" @click="revealDifference(rawCount-1)"><ChevronsDown :size="16" /></button>
+        <button class="btn-icon" :title="navigationTitle(t('Next difference'),shortcuts.next)" :aria-label="t('Next difference')" :disabled="!rawCount" @click="navigate(1)"><ArrowDown :size="16" /></button>
+        <button class="btn-icon" :title="navigationTitle(t('Last difference'),shortcuts.last)" :aria-label="t('Last difference')" :disabled="!rawCount" @click="revealDifference(rawCount-1)"><ChevronsDown :size="16" /></button>
       </div>
       <div class="tool-separator" />
       <div class="tool-group">
@@ -299,6 +312,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="optionsVisible" class="rules-panel">
+      <label>{{ t('Unchanged context lines') }}<input type="number" min="0" max="20" :aria-label="t('Unchanged context lines')" :value="contextLines" @change="updateView({contextLines:Math.max(0,Math.min(20,Math.trunc(Number(($event.target as HTMLInputElement).value)||0)))})" /></label><button class="btn" @click="emit('update-view',undefined)">{{ t('Reset view') }}</button>
       <label>{{ t('Algorithm') }}<select :aria-label="t('Algorithm')" :value="session.textOptions.algorithm" @change="optionSelect($event, 'algorithm')"><option value="myers">Myers</option><option value="patience">Patience</option><option value="histogram">Histogram</option></select></label>
       <label>{{ t('Whitespace') }}<select :aria-label="t('Whitespace')" :value="session.textOptions.whitespace" @change="optionSelect($event, 'whitespace')"><option value="none">{{ t('Compare all') }}</option><option value="trim">{{ t('Ignore edge whitespace') }}</option><option value="all">{{ t('Ignore all whitespace') }}</option></select></label>
       <label class="check-label"><input type="checkbox" :checked="session.textOptions.ignoreCase" @change="updateOption('ignoreCase', ($event.target as HTMLInputElement).checked)" />{{ t('Ignore case') }}</label>
