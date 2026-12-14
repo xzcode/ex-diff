@@ -209,6 +209,8 @@ Filter a completed folder comparison by status, file type, relative path and com
 
 Table comparison supports opt-in per-column absolute plain-decimal tolerance, counted separately from exact differences; raw values and exact key matching are preserved. Existing row merges retain values within tolerance. Unsupported numeric syntax stays exact.
 
+Text comparison also has an opt-in **Ignore JSONC comments** rule for strict JSON with line/block comments. It preserves quoted strings and original hunk coordinates, avoids joining adjacent tokens, and rejects invalid JSON or trailing commas after masking. Whitespace and other explicit rules still apply. Raw Monaco differences and merges remain based on the original documents. This is not a general-purpose programming-language parser, and validation uses memory. Pending M19 CI.
+
 ### M20 review preferences (development branch)
 
 Settings provides four configurable difference navigation actions for text and folder comparison (F7–F9, optionally Shift, or disabled; duplicate assignments disallowed). Defaults retain F7 / Shift+F7 for next/previous. Assigned keys are intercepted only in the active supported workspace, not modal dialogs, unrelated input fields or Monaco's find widget. The help view and toolbar titles reflect configured keys. Text sessions and named snapshots retain split/inline layout, collapse state, syntax, optional local wrapping override, and 0–20 unchanged context lines. Reset view returns to defaults and inherits global wrapping. These are visual preferences, not edits. Other workspaces' shortcuts and save/open/undo behavior are unchanged. CI and native review pending.
