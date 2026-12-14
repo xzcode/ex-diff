@@ -531,5 +531,11 @@
   "Les filtres d’affichage ne modifient pas les règles de comparaison ou de synchronisation.",
   "La tolérance numérique absolue utilise des décimaux ; laisser vide désactive la règle.",
   "Dans la tolérance",
-  "Règle de tolérance numérique invalide."
+  "Règle de tolérance numérique invalide.",
+  "Désactivé",
+  "Réinitialiser les raccourcis",
+  "Raccourcis de navigation des différences",
+  "S’applique aux comparaisons de texte et de dossiers. Chaque touche attribuée doit être unique.",
+  "Réinitialiser la vue",
+  "Lignes de contexte inchangées"
 ]

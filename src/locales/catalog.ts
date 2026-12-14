@@ -532,7 +532,13 @@ export const english = [
   "Display filters do not change comparison or synchronization rules.",
   "Absolute numeric tolerance uses plain decimal values; blank disables the rule.",
   "Within tolerance",
-  "Invalid numeric tolerance rule."
+  "Invalid numeric tolerance rule.",
+  "Disabled",
+  "Reset shortcuts",
+  "Difference navigation shortcuts",
+  "Applies to text and folder comparisons. Assigned keys must be unique.",
+  "Reset view",
+  "Unchanged context lines"
 ] as const
 export const simplified = [
   "文本对比",
@@ -1067,5 +1073,11 @@ export const simplified = [
   "显示筛选不会改变比较或同步规则。",
   "绝对数值容差使用普通十进制数，留空关闭规则。",
   "容差范围内",
-  "数值容差规则无效。"
+  "数值容差规则无效。",
+  "禁用",
+  "重置快捷键",
+  "差异导航快捷键",
+  "适用于文本及目录对比，已分配的快捷键不能重复。",
+  "重置视图",
+  "未变更上下文行数"
 ] as const

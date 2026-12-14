@@ -531,5 +531,11 @@
   "Os filtros de exibição não alteram as regras de comparação ou sincronização.",
   "A tolerância numérica absoluta usa decimais; deixe em branco para desativar.",
   "Dentro da tolerância",
-  "Regra de tolerância numérica inválida."
+  "Regra de tolerância numérica inválida.",
+  "Desativado",
+  "Redefinir atalhos",
+  "Atalhos de navegação de diferenças",
+  "Aplica-se à comparação de textos e pastas. As teclas atribuídas devem ser exclusivas.",
+  "Redefinir visualização",
+  "Linhas de contexto sem alterações"
 ]

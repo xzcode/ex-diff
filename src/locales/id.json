@@ -531,5 +531,11 @@
   "Filter tampilan tidak mengubah aturan perbandingan atau sinkronisasi.",
   "Toleransi numerik absolut memakai desimal biasa; kosongkan untuk menonaktifkan aturan.",
   "Dalam toleransi",
-  "Aturan toleransi numerik tidak valid."
+  "Aturan toleransi numerik tidak valid.",
+  "Nonaktif",
+  "Reset pintasan",
+  "Pintasan navigasi perbedaan",
+  "Berlaku untuk perbandingan teks dan folder. Tombol yang ditetapkan harus unik.",
+  "Reset tampilan",
+  "Baris konteks yang tidak berubah"
 ]

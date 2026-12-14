@@ -531,5 +531,11 @@
   "Los filtros de visualización no cambian las reglas de comparación o sincronización.",
   "La tolerancia numérica absoluta usa decimales; dejar vacío desactiva la regla.",
   "Dentro de la tolerancia",
-  "Regla de tolerancia numérica no válida."
+  "Regla de tolerancia numérica no válida.",
+  "Desactivado",
+  "Restablecer atajos",
+  "Atajos de navegación de diferencias",
+  "Se aplica a comparaciones de texto y carpetas. Las teclas asignadas deben ser únicas.",
+  "Restablecer vista",
+  "Líneas de contexto sin cambios"
 ]
