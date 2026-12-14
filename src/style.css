@@ -239,3 +239,6 @@ select,.app-shell input:not([type=checkbox]):not([type=number]):not(.monaco-edit
 /* Fill the tab strip before measuring its scroll viewport. */
 .tabs { flex: 1 1 0; min-width: 0; scroll-behavior: auto; }
 .comparison-tab { min-width: 0; }
+
+/* M20 shortcut settings retain the same five theme surfaces. */
+.shortcut-settings{border-top:1px solid var(--border);padding-top:14px}.shortcut-settings-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.shortcut-settings-head h3{font-size:13px;font-weight:600;margin:0}.shortcut-settings>.small{margin:0 0 5px;line-height:1.5}.shortcut-settings .setting-row{padding-block:9px}.shortcut-settings .setting-row select{max-width:140px}

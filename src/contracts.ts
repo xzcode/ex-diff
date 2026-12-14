@@ -193,7 +193,20 @@ export interface LargeTextSummary {leftLines:number;rightLines:number;equalLines
 export interface LargeTextResponse {resultId:string;summary:LargeTextSummary}
 export interface LargeTextPage {total:number;rows:LargeLinePair[]}
 export interface BatchItem {id:string;kind:'text'|'structured'|'binary'|'folder'|'archive'|'document'|'git';left:string;right:string;format?:'json'|'yaml'|'xml';leftRevision?:string;rightRevision?:string;encoding?:string;textOptions?:Partial<TextOptions>;structuredOptions?:Partial<StructuredOptions>;directoryOptions?:Partial<DirectoryOptions>}
+export type DifferenceAction = 'first' | 'previous' | 'next' | 'last'
+export type DifferenceKey = '' | 'F7' | 'Shift+F7' | 'F8' | 'Shift+F8' | 'F9' | 'Shift+F9'
+export type DifferenceShortcuts = Record<DifferenceAction, DifferenceKey>
+export interface DifferenceNavigationRequest {sessionId:string;action:DifferenceAction}
+export interface TextViewOptions {
+  layout:'split'|'inline'
+  collapsed:boolean
+  syntax:string
+  wordWrap?:boolean
+  contextLines:number
+}
+
 export interface CompareSession {
+  textView?: TextViewOptions
   dbSources?: Record<Side,DbSource>
   dbOptions?:DbOptions
   batchItems?:BatchItem[]
@@ -218,6 +231,7 @@ export interface CompareSession {
   directoryOptions: DirectoryOptions
 }
 export interface Preferences {
+  differenceShortcuts?: DifferenceShortcuts
   dbProfiles?:DbProfile[]
   remoteProfiles?: SshProfile[]
   theme: Theme

@@ -72,11 +72,6 @@ export function languageForFile(name: string): string {
   return extensions[basename.split('.').at(-1) || ''] || 'plaintext'
 }
 
-export const codeLanguages = [
-  ['auto', 'Auto'], ['plaintext', 'Text'], ['json', 'JSON'], ['yaml', 'YAML'], ['xml', 'XML'],
-  ['typescript', 'TypeScript'], ['javascript', 'JavaScript'], ['java', 'Java'], ['rust', 'Rust'],
-  ['python', 'Python'], ['go', 'Go'], ['cpp', 'C++'], ['csharp', 'C#'], ['sql', 'SQL'],
-  ['html', 'HTML'], ['css', 'CSS'], ['markdown', 'Markdown'], ['shell', 'Shell'], ['ini', 'INI'],
-] as const
+export { codeLanguages } from './review-preferences'
 
 export { monaco }
