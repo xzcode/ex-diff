@@ -531,5 +531,7 @@
   "Filter tampilan tidak mengubah aturan perbandingan atau sinkronisasi.",
   "Toleransi numerik absolut memakai desimal biasa; kosongkan untuk menonaktifkan aturan.",
   "Dalam toleransi",
-  "Aturan toleransi numerik tidak valid."
+  "Aturan toleransi numerik tidak valid.",
+  "Abaikan komentar JSONC",
+  "Hanya JSON dengan komentar; string dalam tanda kutip dipertahankan. JSON tidak valid atau koma di akhir ditolak. Aturan spasi lain tetap berlaku."
 ]

@@ -64,3 +64,29 @@ describe('browser preview does not claim unsupported or lossy semantics', () => 
     expect(() => previewStructured('x: 1', 'x: 2', { ...json, format: 'yaml' })).toThrow('desktop')
   })
 })
+
+describe('JSONC-aware text comparison',()=>{
+  const options={...newSession().textOptions,ignoreJsoncComments:true,whitespace:'trim' as const}
+  it('ignores comment content without masking strings and keeps original hunk ranges',()=>{
+    const left='{\n  // left\n  "url": "https://example.test/a//b",\n  "value": 1 /* old */\n}'
+    const right='{\n  /* right\n    comment */\n  "url": "https://example.test/a//b",\n  "value": 1 /* new */\n}'
+    expect(previewText(left,right,options).equal).toBe(true)
+    expect(previewText(left,right.replace('"value": 1','"value": 2'),options).hunks).toEqual([{leftStart:3,leftEnd:4,rightStart:4,rightEnd:5}])
+    expect(previewText('{"s":"escaped \\" /* old */"}','{"s":"escaped \\" /* new */"}',options).equal).toBe(false)
+    expect(previewText('{"s":"// literal"}','{"s":"// literal"} /* comment */',options).equal).toBe(true)
+    expect(previewText(left,right,{...options,ignoreJsoncComments:false}).equal).toBe(false)
+  })
+  it('rejects invalid or unsupported syntax and never joins tokens across comments',()=>{
+    for(const invalid of ['{"x":1/* separator */2}','{"x":1,}','{"x":1} /* missing close','{"x":"missing quote}','{"x":tr/* separator */ue}','{"x":"\\q"}']){
+      expect(()=>previewText(invalid,'{"x":12}',options)).toThrow('JSONC comment filtering')
+    }
+  })
+  it('persists the optional rule and accepts older workspaces',()=>{
+    const s=newSession()
+    s.textOptions.ignoreJsoncComments=true
+    const w={version:1,sessions:[s],activeId:s.id,preferences:defaultPreferences,savedSessions:[]}
+    expect(decodeWorkspace(JSON.stringify(w)).sessions[0].textOptions.ignoreJsoncComments).toBe(true)
+    delete s.textOptions.ignoreJsoncComments
+    expect(()=>decodeWorkspace(JSON.stringify(w))).not.toThrow()
+  })
+})

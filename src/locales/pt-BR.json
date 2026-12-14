@@ -531,5 +531,7 @@
   "Os filtros de exibição não alteram as regras de comparação ou sincronização.",
   "A tolerância numérica absoluta usa decimais; deixe em branco para desativar.",
   "Dentro da tolerância",
-  "Regra de tolerância numérica inválida."
+  "Regra de tolerância numérica inválida.",
+  "Ignorar comentários JSONC",
+  "Apenas JSON com comentários; strings entre aspas são preservadas. JSON inválido ou vírgulas finais são rejeitados. Outras regras de espaços continuam válidas."
 ]

@@ -531,5 +531,7 @@
   "Anzeigefilter ändern keine Vergleichs- oder Synchronisierungsregeln.",
   "Absolute numerische Toleranz mit Dezimalzahlen; leer deaktiviert die Regel.",
   "Innerhalb der Toleranz",
-  "Ungültige numerische Toleranzregel."
+  "Ungültige numerische Toleranzregel.",
+  "JSONC-Kommentare ignorieren",
+  "Nur JSON mit Kommentaren; Zeichenfolgen in Anführungszeichen bleiben erhalten. Ungültiges JSON oder abschließende Kommas werden abgelehnt. Andere Leerraumregeln gelten weiterhin."
 ]
