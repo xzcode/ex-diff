@@ -165,7 +165,10 @@ fn jsonc_lines(lines: &[(&str, Ending)]) -> Result<Vec<Option<String>>, String> 
             }
             if separator {
                 if !ch.is_whitespace()
-                    && output.chars().next_back().is_some_and(|c| !c.is_whitespace())
+                    && output
+                        .chars()
+                        .next_back()
+                        .is_some_and(|c| !c.is_whitespace())
                 {
                     output.push(' ');
                 }
@@ -469,7 +472,8 @@ mod tests {
             whitespace: Whitespace::Trim,
             ..TextOptions::default()
         };
-        let left = "{\n  // left\n  \"url\": \"https://example.test/a//b\",\n  \"value\": 1 /* old */\n}";
+        let left =
+            "{\n  // left\n  \"url\": \"https://example.test/a//b\",\n  \"value\": 1 /* old */\n}";
         let right = "{\n  /* right\n    comment */\n  \"url\": \"https://example.test/a//b\",\n  \"value\": 1 /* new */\n}";
         assert!(compare_text(left, right, &options).unwrap().equal);
         let changed = right.replace("\"value\": 1", "\"value\": 2");
@@ -524,5 +528,4 @@ mod tests {
             assert!(compare_text(invalid, r#"{"x":12}"#, &options).is_err());
         }
     }
-
 }
