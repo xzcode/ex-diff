@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — M21 resource use
+
+- Lazy initialization of restored workspaces; keep visited editors alive for undo and native/browser result ownership.
+- Coalesced workspace autosaves and serialized ordinary text/structured comparison queues with revision guards.
+- Cache line counts without allocating a line array and use binary search for cursor-to-hunk navigation.
+- Add 128-tab browser acceptance and deterministic large-input/coalescing tests; improve hosted Linux CI package-source resilience.
+
 ## Unreleased — M20 review preferences
 
 - Configurable first/previous/next/last difference shortcuts for text and folder compare, duplicate prevention and reset; existing F7 defaults retained.
