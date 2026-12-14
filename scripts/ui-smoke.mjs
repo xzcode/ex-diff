@@ -739,6 +739,37 @@ try {
   await screenshot('18-large-text-preview')
   checks.push('Large text workspace uses descriptor-only recovery and clear native-only boundary.')
 
+  // Restore a large realistic workspace without eagerly mounting every editor.
+  // Fixture is cloned from the actual sample session produced by the app.
+  const manyContext=await browser.newContext({viewport:{width:1440,height:1000},locale:'en-US'})
+  try{
+    const current=await state()
+    const manySessions=Array.from({length:128},(_,i)=>({...structuredClone(example),id:'m21-'+i,title:'M21 fixture '+i}))
+    manySessions[127].left.content+='\\nUNSAVED M21 DRAFT'
+    const manyWorkspace={version:1,sessions:manySessions,activeId:'m21-127',preferences:{...current.preferences,locale:'en'},savedSessions:[]}
+    await manyContext.addInitScript(({key,workspace})=>localStorage.setItem(key,JSON.stringify(workspace)),{key:workspaceKey,workspace:manyWorkspace})
+    const manyPage=await manyContext.newPage()
+    manyPage.on('pageerror',cause=>errors.push(cause.message))
+    await manyPage.goto(baseUrl,{waitUntil:'networkidle'})
+    await manyPage.locator('.session-view[data-session-id="m21-127"]').waitFor()
+    assert.equal(await manyPage.locator('.comparison-tab').count(),128)
+    assert.equal(await manyPage.locator('.session-view').count(),1,'Only the active restored tab should mount')
+    await manyPage.locator('.comparison-tab').first().locator('.tab-select').click()
+    await manyPage.locator('.session-view[data-session-id="m21-0"]').waitFor()
+    assert.equal(await manyPage.locator('.session-view').count(),2,'First visit initializes exactly one additional workspace')
+    await manyPage.locator('.comparison-tab').nth(127).locator('.tab-select').click()
+    await manyPage.locator('.session-view[data-session-id="m21-127"]').waitFor()
+    assert.equal(await manyPage.locator('.session-view').count(),2,'Visited editors remain mounted')
+    await manyPage.locator('.comparison-tab').nth(1).getByRole('button',{name:'Close tab',exact:true}).click()
+    await manyPage.waitForFunction(key=>{
+      const w=JSON.parse(localStorage.getItem(key)||'null')
+      return w?.sessions.length===127&&w.activeId==='m21-127'&&w.sessions.some(s=>s.id==='m21-127'&&s.left.content.endsWith('UNSAVED M21 DRAFT'))
+    },workspaceKey)
+    assert.equal(await manyPage.locator('.session-view').count(),2,'Closing an unvisited tab need not mount it')
+    await manyPage.screenshot({path:resolve(artifacts,'24-lazy-workspaces.png')})
+    checks.push('128 restored tabs retain drafts and initialize editors on first visit only; visited views and unvisited close remain correct.')
+  }finally{await manyContext.close()}
+
   assert.deepEqual(errors, [], 'No uncaught browser errors are permitted.')
   await writeFile(resolve(artifacts, 'report.json'), JSON.stringify({ ok: true, checks, errors }, null, 2))
   console.log(checks.map(check => `PASS ${check}`).join('\n'))

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mergeJsonNode } from '../lib/json-node-merge'
+import { createLatestTaskRunner } from '../lib/latest-work'
 import { translate } from '../lib/i18n'
 import type { Language } from '../contracts'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -50,6 +51,7 @@ let localizedActions: monaco.IDisposable[] = []
 let resizeObserver: ResizeObserver | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 let requestId = 0
+const comparisonRunner=createLatestTaskRunner()
 let externalUpdate = false
 let alive = true
 let dragCleanup: (() => void) | undefined
@@ -107,6 +109,7 @@ function syncPreferences() {
 }
 function scheduleCompare() {
   if (timer) clearTimeout(timer)
+  comparisonRunner.clear()
   const thisRequest = ++requestId
   busy.value = true
   error.value = ''
@@ -120,7 +123,8 @@ function scheduleCompare() {
     canonicals.right?.setValue('')
     return
   }
-  timer = setTimeout(async () => {
+  timer = setTimeout(() => comparisonRunner.submit(async () => {
+    if(!alive||thisRequest!==requestId)return
     try {
       const left = originals.left?.getValue() ?? props.session.left.content, right = originals.right?.getValue() ?? props.session.right.content
       const options = { ...props.session.structuredOptions }
@@ -138,7 +142,7 @@ function scheduleCompare() {
     } finally {
       if (alive && thisRequest === requestId) busy.value = false
     }
-  }, 280)
+  }), 280)
 }
 function dragSplit(event: PointerEvent, direction: 'horizontal' | 'vertical') {
   event.preventDefault()
@@ -255,6 +259,7 @@ watch(listHost, (element, previous) => {
 onBeforeUnmount(() => {
   alive = false
   ++requestId
+  comparisonRunner.clear()
   if (timer) clearTimeout(timer)
   dragCleanup?.()
   resizeObserver?.disconnect()

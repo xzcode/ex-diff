@@ -10,7 +10,7 @@
 
 **EX Diff is an offline desktop comparison and merge tool for Windows, macOS and Linux.** It combines an editable two-pane workspace with an independent Rust comparison engine. No account, server, telemetry or file upload is needed.
 
-> **Status: public preview v0.1.0-preview.1; M14 large-data development.** M0–M12 delivered the first working comparison suite, including database comparison and a standalone CLI/batch runner. M13 editing passed CI and was merged; M14 adds disk-backed record and large-text indexes. These development changes are not part of the published preview. This is not a claim that every item in the long-term Beyond Compare replacement plan is complete. See the [roadmap](docs/ROADMAP.md) and [handoff](docs/HANDOFF_2026-11-27.md) for precise status and verification evidence.
+> **Status: public preview [v0.1.1-preview.3](https://github.com/xzcode/ex-diff/releases/tag/v0.1.1-preview.3); 0.1.2 development candidate.** M17–M20 comparison rules, folder review, and configurable navigation/view preferences are merged and verified in CI. M21 resource-use improvements are under acceptance. No claim of a new public release or complete competitor parity. See the [roadmap](docs/ROADMAP.md) and [M21 handoff](docs/HANDOFF_M21_PERFORMANCE.md).
 
 ## What works
 
@@ -106,7 +106,7 @@ The screenshots below show the original v0.1.0 production browser preview before
 
 ## Get and build
 
-Download the public [v0.1.0-preview.1 release](https://github.com/xzcode/ex-diff/releases/tag/v0.1.0-preview.1). Development builds are available from successful [desktop workflows](https://github.com/xzcode/ex-diff/actions/workflows/ci.yml) under **Artifacts**; those downloads require GitHub sign-in.
+Download the public [v0.1.1-preview.3 release](https://github.com/xzcode/ex-diff/releases/tag/v0.1.1-preview.3). Development builds are available from successful [desktop workflows](https://github.com/xzcode/ex-diff/actions/workflows/ci.yml) under **Artifacts**; those downloads require GitHub sign-in.
 
 | Platform | Artifact | Contents |
 | --- | --- | --- |
@@ -197,7 +197,7 @@ EX Diff is a comparison and merge tool. Database and SSH/SFTP comparisons are re
 
 ### Naming and upgrade compatibility
 
-The project is now **EX Diff** at [xzcode/ex-diff](https://github.com/xzcode/ex-diff). The desktop display name changes from the former Diff EX name. Existing `diff-ex` and `diff-ex-cli` commands, application identifier, workspace storage and `.diffexbatch` associations are retained deliberately. Historical release assets and their checksums remain unchanged. Version 0.1.1 is a development candidate until its builds and installed checks pass.
+The project is now **EX Diff** at [xzcode/ex-diff](https://github.com/xzcode/ex-diff). The desktop display name changes from the former Diff EX name. Existing `diff-ex` and `diff-ex-cli` commands, application identifier, workspace storage and `.diffexbatch` associations are retained deliberately. Historical release assets and their checksums remain unchanged. Version 0.1.2 is a development candidate until its builds and installed checks pass; the latest public release remains 0.1.1-preview.3.
 
 ### M17 comparison refinements (development branch)
 
@@ -209,8 +209,12 @@ Filter a completed folder comparison by status, file type, relative path and com
 
 Table comparison supports opt-in per-column absolute plain-decimal tolerance, counted separately from exact differences; raw values and exact key matching are preserved. Existing row merges retain values within tolerance. Unsupported numeric syntax stays exact.
 
-Text comparison also has an opt-in **Ignore JSONC comments** rule for strict JSON with line/block comments. It preserves quoted strings and original hunk coordinates, avoids joining adjacent tokens, and rejects invalid JSON or trailing commas after masking. Whitespace and other explicit rules still apply. Raw Monaco differences and merges remain based on the original documents. This is not a general-purpose programming-language parser, and validation uses memory. Pending M19 CI.
+Text comparison also has an opt-in **Ignore JSONC comments** rule for strict JSON with line/block comments. It preserves quoted strings and original hunk coordinates, avoids joining adjacent tokens, and rejects invalid JSON or trailing commas after masking. Whitespace and other explicit rules still apply. Raw Monaco differences and merges remain based on the original documents. This is not a general-purpose programming-language parser, and validation uses memory. M19 CI passed; merged to master.
 
-### M20 review preferences (development branch)
+### M20 review preferences (merged, not yet publicly released)
 
-Settings provides four configurable difference navigation actions for text and folder comparison (F7–F9, optionally Shift, or disabled; duplicate assignments disallowed). Defaults retain F7 / Shift+F7 for next/previous. Assigned keys are intercepted only in the active supported workspace, not modal dialogs, unrelated input fields or Monaco's find widget. The help view and toolbar titles reflect configured keys. Text sessions and named snapshots retain split/inline layout, collapse state, syntax, optional local wrapping override, and 0–20 unchanged context lines. Reset view returns to defaults and inherits global wrapping. These are visual preferences, not edits. Other workspaces' shortcuts and save/open/undo behavior are unchanged. CI and native review pending.
+Settings provides four configurable difference navigation actions for text and folder comparison (F7–F9, optionally Shift, or disabled; duplicate assignments disallowed). Defaults retain F7 / Shift+F7 for next/previous. Assigned keys are intercepted only in the active supported workspace, not modal dialogs, unrelated input fields or Monaco's find widget. The help view and toolbar titles reflect configured keys. Text sessions and named snapshots retain split/inline layout, collapse state, syntax, optional local wrapping override, and 0–20 unchanged context lines. Reset view returns to defaults and inherits global wrapping. These are visual preferences, not edits. Other workspaces' shortcuts and save/open/undo behavior are unchanged. M20 CI passed; broader native/manual review is still distinct.
+
+### M21 resource use (development branch)
+
+Restored tabs initialize their editors/comparison modules only on first visit. Visited tabs remain mounted to retain undo, browser file handles and native result ownership. Workspace autosaves serialize the latest pending state rather than queueing a full serialized snapshot for every request. Ordinary text and structured comparisons permit one in-flight comparison per tab plus the latest pending request; stale results are ignored, not forcibly canceled. Text line counts are cached and cursor-to-hunk lookup uses binary search. Existing file-size/session behavior is unchanged; these optimizations do not provide arbitrary-size exact text comparison. CI and native/manual acceptance pending.
