@@ -18,3 +18,7 @@ This is a key-path smoke test, not full installed GUI regression of all thirteen
 
 - [Candidate 46843602947](https://github.com/xzcode/ex-diff/actions/runs/46843602947): Windows NSIS, Linux DEB and macOS universal app fresh-install acceptance passed.
 - [Upgrade run 47027425699](https://github.com/xzcode/ex-diff/actions/runs/47027425699): actual published 0.1.0 artifacts verified by SHA-256; Windows NSIS upgrade and renamed macOS application workspace restoration passed. Linux failed at package unpack (legacy `diff-ex` owns `/usr/bin/diff-ex`), before launching 0.1.1. Added package relationship metadata and a release gate that tests real old-to-new DEB installation and recovery, without force-overwrite or deleting user data. Final outcome requires successful CI.
+
+## 0.1.2 candidate (2026-12-15)
+
+[Release candidate 49199951839](https://github.com/xzcode/ex-diff/actions/runs/49199951839), source 4a6d92a: all core, frontend and browser checks, Windows NSIS, Linux DEB, macOS universal APP installation smoke tests and actual legacy Linux 0.1.0 upgrade succeeded. The publish job was skipped (validation branch). A separate readiness run reuses these exact candidate installers and the public preview.3 assets to check current-version upgrade and preservation of dormant sessions. No new application build or release is required for that verification. See the candidate release notes for outstanding acceptance and signing limitations.

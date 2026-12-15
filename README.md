@@ -215,6 +215,10 @@ Text comparison also has an opt-in **Ignore JSONC comments** rule for strict JSO
 
 Settings provides four configurable difference navigation actions for text and folder comparison (F7–F9, optionally Shift, or disabled; duplicate assignments disallowed). Defaults retain F7 / Shift+F7 for next/previous. Assigned keys are intercepted only in the active supported workspace, not modal dialogs, unrelated input fields or Monaco's find widget. The help view and toolbar titles reflect configured keys. Text sessions and named snapshots retain split/inline layout, collapse state, syntax, optional local wrapping override, and 0–20 unchanged context lines. Reset view returns to defaults and inherits global wrapping. These are visual preferences, not edits. Other workspaces' shortcuts and save/open/undo behavior are unchanged. M20 CI passed; broader native/manual review is still distinct.
 
-### M21 resource use (development branch)
+### M21 resource use (merged, candidate built)
 
 Restored tabs initialize their editors/comparison modules only on first visit. Visited tabs remain mounted to retain undo, browser file handles and native result ownership. Workspace autosaves serialize the latest pending state rather than queueing a full serialized snapshot for every request. Ordinary text and structured comparisons permit one in-flight comparison per tab plus the latest pending request; stale results are ignored, not forcibly canceled. Text line counts are cached and cursor-to-hunk lookup uses binary search. Existing file-size/session behavior is unchanged; these optimizations do not provide arbitrary-size exact text comparison. CI and native/manual acceptance pending.
+
+### 0.1.2 candidate
+
+The [candidate build](https://github.com/xzcode/ex-diff/actions/runs/49199951839) passed all build and installed checks. The [release readiness notes](docs/releases/v0.1.2-preview.1/RELEASE_NOTES.md) distinguish the available public release from the candidate and document the remaining targeted upgrade checks.

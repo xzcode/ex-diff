@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise an actual published 0.1.0 app and candidate 0.1.1 app on disposable CI."""
+"""Exercise a published app and a candidate on disposable GitHub CI."""
 import argparse
 import copy
 import hashlib
@@ -35,20 +35,27 @@ old_contents = ("old original left\n", "old original right\n")
 new_contents = ("new original left\n", "new original right\n")
 draft = "old original left\nunsaved draft — 汉字\n"
 prefs = dict(theme="gray", locale="zh-CN", fontSize=17, wordWrap=True, showSidebar=False)
-old_assets = {
+legacy_assets = {
     "linux": "Diff.EX_0.1.0_amd64.deb",
     "darwin": "Diff-EX-macos-universal.zip",
     "win32": "Diff.EX_0.1.0_x64-setup.exe",
 }
 
+current_assets = {
+    "linux": "EX.Diff_0.1.1_amd64.deb",
+    "darwin": "EX-Diff-macos-universal.zip",
+    "win32": "EX.Diff_0.1.1_x64-setup.exe",
+}
+
 def prepare():
     assert not data.exists(), f"Refusing to alter an existing workspace: {data}"
-    asset = old_assets["linux" if sys.platform.startswith("linux") else sys.platform]
-    sums = Path(__file__).resolve().parents[1] / "docs/releases/v0.1.0-preview.1/SHA256SUMS.txt"
+    assets = current_assets if args.baseline == "v0.1.1-preview.3" else legacy_assets
+    asset = assets["linux" if sys.platform.startswith("linux") else sys.platform]
+    sums = Path(__file__).resolve().parents[1] / "docs/releases" / args.baseline / "SHA256SUMS.txt"
     expected = dict((name, digest) for digest, name in
                     (line.split(None, 1) for line in sums.read_text().splitlines()))[asset]
     target = root / asset
-    url = "https://github.com/xzcode/ex-diff/releases/download/v0.1.0-preview.1/" + asset
+    url = "https://github.com/xzcode/ex-diff/releases/download/" + args.baseline + "/" + asset
     digest = hashlib.sha256()
     with urllib.request.urlopen(url, timeout=120) as response, target.open("wb") as output:
         while chunk := response.read(1024 * 1024):
@@ -116,6 +123,21 @@ def capture(exe):
         "id": "upgrade-fixture-saved", "name": "Legacy comparison",
         "savedAt": "2026-11-29T04:42:52Z", "session": copy.deepcopy(s)
     }]
+    if args.baseline == "v0.1.1-preview.3":
+        # Test lazy restoration and coalesced persistence with unvisited sessions.
+        # Clone only a real old application's session schema, using synthetic
+        # unsaved text and unique identities. No source paths are fabricated.
+        for n in range(16):
+            inactive = copy.deepcopy(s)
+            inactive["id"] = f"upgrade-dormant-{n}"
+            inactive["title"] = f"Inactive comparison {n}"
+            for side in ("left", "right"):
+                inactive[side]["path"] = None
+                inactive[side]["name"] = f"inactive-{n}-{side}.txt"
+                inactive[side]["fingerprint"] = None
+            inactive["left"]["content"] = f"Retained unsaved draft {n} — 汉字"
+            inactive["right"]["content"] = f"Retained other side {n}"
+            state["sessions"].append(inactive)
     encoded = json.dumps(state, ensure_ascii=False)
     workspace.write_text(encoded, encoding="utf-8")
     previous.write_text(encoded, encoding="utf-8")
@@ -137,6 +159,20 @@ def verify(exe):
         saved = next(s for s in state["savedSessions"] if s["id"] == "upgrade-fixture-saved")
         assert saved["name"] == "Legacy comparison"
         assert saved["session"]["left"]["content"] == draft
+        if args.baseline == "v0.1.1-preview.3":
+            # The new comparison must be persisted together with every old,
+            # unvisited workspace, not replace the restored session list.
+            by_id = {session["id"]: session for session in state["sessions"]}
+            for prior in expected["sessions"]:
+                if not prior["id"].startswith("upgrade-dormant-"):
+                    continue
+                retained = by_id[prior["id"]]
+                for side in ("left", "right"):
+                    assert retained[side]["content"] == prior[side]["content"], f"Inactive {side} draft lost"
+                    assert retained[side]["name"] == prior[side]["name"]
+                assert retained["title"] == prior["title"]
+                assert retained["savedLeft"] == prior["savedLeft"]
+                assert retained["savedRight"] == prior["savedRight"]
         fresh = find_pair(state, *new_files)
         assert fresh["left"]["content"] == new_contents[0] and fresh["right"]["content"] == new_contents[1]
     run_until(exe, new_files, check)
@@ -147,6 +183,7 @@ def verify(exe):
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("phase", choices=("prepare", "capture", "verify"))
 parser.add_argument("executable", nargs="?")
+parser.add_argument("--baseline", choices=("v0.1.0-preview.1", "v0.1.1-preview.3"), default="v0.1.0-preview.1")
 args = parser.parse_args()
 if args.phase == "prepare":
     prepare()
