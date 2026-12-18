@@ -1,0 +1,154 @@
+name: Publish verified EX Diff 0.1.2 preview
+on:
+  push:
+    branches: ['work/m21-publish-v0.1.2-preview.1']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: publish-ex-diff-v0.1.2-preview.1
+  cancel-in-progress: false
+env:
+  CANDIDATE_SHA: '4a6d92ad89e6d35efa93f05ccf90be3b8d73d806'
+  CANDIDATE_RUN: '49199951839'
+  READINESS_SHA: 'f32cb162de8e3b72b43a10dcbb4a8abf06d3318d'
+  READINESS_RUN: '49531785128'
+  RELEASE_TAG: v0.1.2-preview.1
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/work/m21-publish-v0.1.2-preview.1'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: '4a6d92ad89e6d35efa93f05ccf90be3b8d73d806'
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify pinned build and upgrade acceptance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess
+          repo = os.environ['GITHUB_REPOSITORY']
+          def api(path):
+              return json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/{path}'],text=True))
+          cases = [
+            ('CANDIDATE_RUN','CANDIDATE_SHA', {'Core, frontend and browser checks','Desktop · linux-x64','Desktop · windows-x64','Desktop · macos-universal'}),
+            ('READINESS_RUN','READINESS_SHA', {'identity','Upgrade · linux-x64','Upgrade · windows-x64','Upgrade · macos-universal'}),
+          ]
+          for run_key,sha_key,required in cases:
+              run_id = os.environ[run_key]
+              run = api(f'actions/runs/{run_id}')
+              assert run['head_sha'] == os.environ[sha_key]
+              assert run['status'] == 'completed' and run['conclusion'] == 'success'
+              jobs = {j['name']:j['conclusion'] for j in api(f'actions/runs/{run_id}/jobs?per_page=100')['jobs']}
+              assert all(jobs.get(name)=='success' for name in required), jobs
+              print(f'Verified run {run_id} and {len(required)} required successful jobs')
+          expected = {
+            'diff-ex-macos-universal':16712795760,
+            'diff-ex-cli-windows-x64':16712795740,
+            'diff-ex-cli-macos-universal':16712561611,
+            'diff-ex-cli-linux-x64':16712417484,
+            'diff-ex-windows-x64':16712062849,
+            'diff-ex-linux-x64':16711973007,
+          }
+          artifacts = {a['name']:a for a in api(f"actions/runs/{os.environ['CANDIDATE_RUN']}/artifacts?per_page=100")['artifacts']}
+          assert {n:a['id'] for n,a in artifacts.items() if n.startswith('diff-ex-')} == expected
+          assert all(not artifacts[n]['expired'] for n in expected)
+          checksum = next(a for a in api(f"actions/runs/{os.environ['READINESS_RUN']}/artifacts")['artifacts'] if a['name']=='candidate-SHA256SUMS')
+          assert checksum['id']==16873612842 and not checksum['expired']
+          PY
+          test "$(git -C source rev-parse HEAD)" = "$CANDIDATE_SHA"
+          python source/scripts/test-release-layout.py "$RELEASE_TAG"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: diff-ex-*
+          path: installers
+          merge-multiple: true
+          github-token: ${{ github.token }}
+          run-id: '49199951839'
+      - uses: actions/download-artifact@v8
+        with:
+          name: candidate-SHA256SUMS
+          path: preflight
+          github-token: ${{ github.token }}
+          run-id: '49531785128'
+      - name: Assemble and verify final release files
+        run: |
+          (cd source && zip -q -r ../installers/diff-ex-system-integration.zip integrations docs/SYSTEM_INTEGRATION.md LICENSE)
+          python source/scripts/test-release-layout.py "$RELEASE_TAG" installers
+          python - <<'PY'
+          from pathlib import Path
+          def manifest(path):
+              return {name: digest for digest,name in (line.split(None,1) for line in path.read_text().splitlines() if line.strip())}
+          tested = manifest(Path('preflight/SHA256SUMS.txt'))
+          final = manifest(Path('installers/SHA256SUMS.txt'))
+          assert set(final)==set(tested) and len(final)==10, (final.keys(),tested.keys())
+          # The integration archive is regenerated from the pinned source checkout;
+          # ZIP timestamps can differ. All nine compiled files must be byte identical.
+          integration='diff-ex-system-integration.zip'
+          assert all(final[n]==tested[n] for n in tested if n!=integration), 'Candidate binary digest mismatch'
+          print('All nine compiled release files match the successful preflight byte for byte.')
+          print(Path('installers/SHA256SUMS.txt').read_text())
+          PY
+      - name: Create verified draft, validate uploaded hashes, then publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, subprocess, urllib.request, urllib.error
+          from pathlib import Path
+          repo,tag,sha = (os.environ[k] for k in ('GITHUB_REPOSITORY','RELEASE_TAG','CANDIDATE_SHA'))
+          def api(path,allow_missing=False):
+              req=urllib.request.Request(f'https://api.github.com/repos/{repo}/{path}',headers={
+                  'Authorization':'Bearer '+os.environ['GH_TOKEN'],
+                  'Accept':'application/vnd.github+json',
+                  'User-Agent':'ex-diff-verified-publisher',
+                  'X-GitHub-Api-Version':'2022-11-28',
+              })
+              try:
+                  with urllib.request.urlopen(req,timeout=30) as response:
+                      return json.load(response)
+              except urllib.error.HTTPError as exc:
+                  if allow_missing and exc.code==404: return None
+                  raise
+          def gh(*args):
+              subprocess.run(['gh',*args],check=True)
+          def sha256(path):
+              h=hashlib.sha256()
+              with path.open('rb') as src:
+                  for chunk in iter(lambda:src.read(1024*1024),b''):h.update(chunk)
+              return 'sha256:'+h.hexdigest()
+          def find_release():
+              matches=[r for r in api('releases?per_page=100') if r['tag_name']==tag]
+              assert len(matches)<=1, 'Ambiguous release'
+              return matches[0] if matches else None
+          assert find_release() is None, 'Release already exists; refusing replacement'
+          assert api('git/ref/tags/'+tag,allow_missing=True) is None, 'Tag already exists; refusing replacement'
+          paths=sorted(p for p in Path('installers').rglob('*') if p.is_file())
+          expected={p.name:sha256(p) for p in paths}
+          assert len(paths)==len(expected)==11
+          gh('release','create',tag,*map(str,paths),'--repo',repo,'--target',sha,'--draft','--prerelease','--title','EX Diff '+tag,'--notes-file','docs/releases/v0.1.2-preview.1/PUBLIC_RELEASE_NOTES.md')
+          draft=find_release()
+          assert draft and draft['draft'] and draft['prerelease'] and draft['target_commitish']==sha
+          assets=api(f"releases/{draft['id']}/assets?per_page=100")
+          assert {a['name']:a['digest'] for a in assets}==expected, 'Uploaded asset digest mismatch; release remains draft'
+          ref=api('git/ref/tags/'+tag,allow_missing=True)
+          if ref is not None:
+              assert ref['object']['type']=='commit' and ref['object']['sha']==sha
+          gh('release','edit',tag,'--repo',repo,'--draft=false','--prerelease')
+          published=api('releases/tags/'+tag)
+          ref=api('git/ref/tags/'+tag)
+          assert not published['draft'] and published['prerelease']
+          assert ref['object']['type']=='commit' and ref['object']['sha']==sha
+          assert {a['name']:a['digest'] for a in api(f"releases/{published['id']}/assets?per_page=100")}==expected
+          print('Published and verified:',published['html_url'])
+          PY
